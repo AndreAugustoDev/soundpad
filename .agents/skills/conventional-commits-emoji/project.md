@@ -1,0 +1,105 @@
+# Soundpad project rules for commits
+
+These rules extend and override the generic [SKILL.md](SKILL.md) next to this file. Anything not covered here follows SKILL.md, the emoji reference in [references/gitmoji.md](references/gitmoji.md), and [AGENTS.md](../../../AGENTS.md).
+
+## Language and format
+
+- Commit messages are written in **English** (`AGENTS.md` §4.1), using the default header `<emoji> <type>(<scope>)!: <subject>` with the Unicode emoji first.
+- There is no commit tooling (commitlint, hooks) in this repository, so SKILL.md's format is the only check. Keep headers within 72 characters.
+- Branches: the repository has no naming convention yet, so use SKILL.md's default (`<type>/<description>`, e.g. `feat/global-search`).
+
+## Scopes
+
+Use the module or area the change touches:
+
+| Scope | Covers |
+| --- | --- |
+| `app` | `lib/src/app.dart`: app root, main page, sync timer, shortcuts, `PadAction`s, delete dialog |
+| `audio` | `lib/src/audio.dart`: the media_kit `Player`, volume, mute, position ticks |
+| `i18n` | `lib/src/i18n.dart`, `l10n.yaml`, `locales/`: language detection and translations |
+| `ui` | `lib/src/ui.dart`, `lib/src/pad.dart`, `lib/src/panels.dart`: pads, panels, grid sizing, drawn icons |
+| `theme` | `lib/src/theme.dart`: palettes, radii, fonts, `ThemeData` |
+| `scanner` | `lib/src/scanner.dart`: disk scanning, cover pairing |
+| `model` | `lib/src/model.dart`: `SoundItem`, `CategoryTab` |
+| `prefs` | `lib/src/preferences.dart`: saved language and theme |
+| `main` | `lib/main.dart`: bootstrap, logging, media backend |
+| `windows` / `linux` / `macos` | The platform runners: window title, size, icons |
+| `deps` | Dependency changes in `pubspec.yaml` / `pubspec.lock` |
+| `tooling` | `analysis_options.yaml`, `devtools_options.yaml`, `.editorconfig` |
+| `git` | `.gitignore`, `.gitattributes` |
+| `agents` | `AGENTS.md` and the skills under `.agents/` |
+
+- A user-facing feature usually touches `app` plus one lower module (e.g. `audio` exposes a method, `app` wires a button). Use the scope where the behavior lives from the user's point of view, usually `app` or `ui`, and keep it as **one** commit.
+- Omit the scope when a change spans several unrelated areas.
+
+## Choosing type and emoji here
+
+SKILL.md's [Choosing the type](SKILL.md#choosing-the-type) applies. Cases specific to this codebase:
+
+| Change | Commit |
+| --- | --- |
+| New visible widget, panel, shortcut or pad layer | `✨ feat(app)` / `💄 feat(ui)` |
+| Wrong colors, layout, clipping or truncation | `💄 fix(ui)` |
+| Better keyboard or mouse flow (focus, cursor, confirmations) | `🚸 feat(app)` |
+| `Semantics`, tooltips, contrast | `♿️ feat(ui)` |
+| Error that now reaches the status bar instead of being lost | `🥅 fix(<scope>)` |
+| Migration to a new Flutter / material_ui / media_kit API, deprecation removal | `👽️ fix(<scope>)`, or `♻️ refactor` when behavior is unchanged |
+| Dependency bump | `⬆️ build(deps)`; include the API migration in the **same** commit when the build breaks without it |
+| Fewer rebuilds, tickers or directory listings | `⚡️ perf(<scope>)` |
+| Logging added or reworded | `🔊 chore(<scope>)` |
+| Analyzer issues fixed by changing code | `🚨 refactor(<scope>)` |
+| `dart format` only | `🎨 style` |
+| Runner changes (window size, title, icons) | `🔧 chore(windows)` / `💄 feat(<platform>)` when users see it |
+| `.gitignore` / `.gitattributes` | `🙈 chore(git)` / `🔧 chore(git)` |
+| `analysis_options.yaml`, `.editorconfig` | `🔧 chore(tooling)` |
+| `AGENTS.md` only | `📝 docs(agents)` |
+| Commit skill or `project.md` | `🔧 chore(agents)` |
+| Tests only | `✅ test(<scope>)` |
+
+`💄` never goes with `style` here: `style` is only for formatting with no change in behavior.
+
+## Required checks (workflow step 2)
+
+| Files changed | Run |
+| --- | --- |
+| Any `.dart` file, `pubspec.yaml`, `pubspec.lock`, `analysis_options.yaml`, `locales/*.arb` | `dart format --output=none --set-exit-if-changed .`, `flutter analyze` with **no** issues, and `flutter test` (`AGENTS.md` §6) |
+| `lib/src/app.dart`, `pad.dart`, `panels.dart`, `theme.dart`, `ui.dart`, a runner, or anything visible | Also run the app (`flutter run -d windows`, `linux` or `macos`, from the repository root) and look at the change in **both light and dark themes** |
+| Only `*.md`, `.agents/`, `.gitignore`, `.gitattributes` | No Flutter checks. For git files, confirm with `git check-ignore -v <path>` / `git check-attr -a <path>` |
+
+- Before committing a Dart change, also walk the rest of the `AGENTS.md` §6 checklist (no unchecked `!`, no silently ignored errors, mutations through `PadAction`s, English doc comments on new public members) and mention any item you could not verify in the summary to the user.
+
+## Keep AGENTS.md in step
+
+`AGENTS.md` documents APIs, module responsibilities, constants, shortcuts and rebuild rules. When a code change makes any of it wrong (a renamed method, a new shortcut, a new `PadAction`, a dependency bump), update `AGENTS.md` **in the same commit** as the code. A separate `📝 docs(agents)` commit is only for documentation that changes on its own.
+
+## Splitting
+
+Split along the scopes above. In this repository that usually means separate commits for:
+
+1. dependency bumps (with their required API migration);
+2. each user-facing feature or fix;
+3. pure refactors or `dart format` runs, so the diff of a feature stays readable;
+4. tooling, git and agent files.
+
+## Always commit / never commit
+
+- **Commit** `pubspec.lock`: this is an application, so the lock file pins the build.
+- **Never commit** `sounds/` (local third-party audio and cover images; ignored, do not force-add it), `build/`, `.dart_tool/`, the generated `lib/l10n/`, `*.log`, `.claude/worktrees/`, `.claude/settings.local.json`, or binaries (`*.exe`, `*.dll`, `*.pdb`).
+- If an audio or image file shows up outside `sounds/` (other than the runner icons), ask before staging it (`git status --untracked-files=all` lists the files inside new folders).
+
+## Examples from this codebase
+
+```text
+🎉 chore: initialize soundpad
+🍱 chore(assets): add the Inter font
+✨ feat(scanner): discover categories and pair covers with sounds
+✨ feat(audio): play sounds through media_kit
+🌐 feat(i18n): add English and Portuguese, saved with the theme
+💄 feat(ui): draw square pads, the sidebar and bottom bars
+⚡️ perf(scanner): read each category directory once per sync
+🚸 feat(app): confirm before deleting a sound file
+🥅 fix(app): show failed deletes in the status bar
+👽️ fix(app): import material_ui instead of flutter/material
+🙈 chore(git): ignore local sound library
+📝 docs(agents): document Flutter 3.50 and media_kit 1.2 API notes
+```
