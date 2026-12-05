@@ -1,0 +1,42 @@
+# Normalize text files to LF in the repository and working tree (matches `dart format`).
+* text=auto eol=lf
+
+# Source and config
+*.dart  text eol=lf
+*.arb   text eol=lf
+*.yaml  text eol=lf
+*.md    text eol=lf diff=markdown
+pubspec.lock text eol=lf linguist-generated=true
+
+# Platform runners
+*.cpp   text eol=lf diff=cpp
+*.h     text eol=lf diff=cpp
+*.cc    text eol=lf diff=cpp
+*.swift text eol=lf diff=swift
+
+# Windows scripts need CRLF
+*.bat   text eol=crlf
+*.cmd   text eol=crlf
+*.ps1   text eol=crlf
+
+# Audio
+*.mp3   binary
+*.wav   binary
+*.ogg   binary
+*.flac  binary
+
+# Images
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.webp  binary
+*.ico   binary
+
+# Compiled artifacts
+*.exe   binary
+*.dll   binary
+*.pdb   binary
+
+# Fonts
+*.ttf   binary
+*.otf   binary
