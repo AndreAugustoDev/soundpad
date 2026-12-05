@@ -1,0 +1,44 @@
+# Command shortcuts for Soundpad: https://taskfile.dev
+#
+# Run `task` to list the tasks. Commands run through Task's built-in shell interpreter, the same on every system.
+version: '3'
+
+vars:
+  # Flutter's name for this system: Go calls macOS "darwin".
+  HOST_TARGET: '{{if eq OS "darwin"}}macos{{else}}{{OS}}{{end}}'
+
+tasks:
+  default:
+    desc: List the tasks
+    silent: true
+    cmds:
+      - '{{.TASK_EXE}} --list'
+
+  dev:
+    desc: Run the app in debug mode with hot reload (TARGET=windows|linux|macos, default this system)
+    # Passes the keyboard through to `flutter run` (r to hot reload, R to restart, q to quit).
+    interactive: true
+    vars:
+      TARGET: '{{.TARGET | default .HOST_TARGET}}'
+    cmds:
+      - flutter run -d {{.TARGET}}
+
+  check:
+    desc: Check formatting, analyze and test, as required before committing
+    cmds:
+      - dart format --output=none --set-exit-if-changed .
+      - flutter analyze
+      - flutter test
+
+  release:
+    desc: Optimized, obfuscated release (TARGET=windows|linux|macos, default this system); symbols go to build/symbols
+    vars:
+      TARGET: '{{.TARGET | default .HOST_TARGET}}'
+    cmds:
+      - flutter build {{.TARGET}} --release --obfuscate --split-debug-info=build/symbols --tree-shake-icons
+
+  clean:
+    desc: Delete build artifacts, then fetch packages and regenerate the localizations
+    cmds:
+      - flutter clean
+      - flutter pub get

@@ -139,6 +139,7 @@ windows/ linux/ macos/  # Platform runners (window title and size live here)
 
 - **Windows** builds need Visual Studio 2022 or newer with the "Desktop development with C++" workload. **Linux** builds need GTK 3 development files and `libmpv-dev` (runtime: `libmpv2`). **macOS** builds need Xcode.
 - The first build downloads libmpv for media_kit (Windows, macOS).
+- `Taskfile.yml` holds command shortcuts ([Task](https://taskfile.dev)): `task dev [TARGET=..]` (`flutter run` with hot reload), `task check` (format, analyze, test), `task release [TARGET=windows|linux|macos]` (optimized, obfuscated release with its symbols in `build/symbols`) and `task clean`. Keep it in sync when these commands change. Task runs commands through its built-in `sh` interpreter on every system, so write them in POSIX shell syntax.
 - `lib/l10n/` is generated from `locales/` by `flutter pub get` (`generate: true`) and is not committed. Run `flutter gen-l10n` after editing an ARB file if the IDE does not.
 - `sounds/` holds local, third-party audio. Do not add new media to version control without the maintainer's approval.
 

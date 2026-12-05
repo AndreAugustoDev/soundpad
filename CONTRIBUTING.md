@@ -16,6 +16,16 @@ This guide is for building Soundpad from source and working on its code. For wha
 
 `flutter doctor` tells you what is missing. The first build downloads libmpv for [media_kit](https://pub.dev/packages/media_kit) on Windows and macOS.
 
+Optionally, install [Task](https://taskfile.dev/installation/) (`winget install Task.Task`, `brew install go-task`, or your distribution's package) for the shortcuts in `Taskfile.yml`:
+
+| Command | What it does |
+| --- | --- |
+| `task` | Lists the tasks |
+| `task dev` | Runs the app in debug mode with hot reload on this system (`task dev TARGET=linux` to pick one) |
+| `task check` | Formatting check, `flutter analyze` and `flutter test` |
+| `task release` | Optimized, obfuscated release build for this system (`task release TARGET=linux` to pick one). The debug symbols go to `build/symbols`, outside the bundle; keep them for each shipped version to decode crash stack traces with `flutter symbolize` |
+| `task clean` | `flutter clean`, then `flutter pub get` |
+
 ## Build and run
 
 From the repository root:
@@ -34,7 +44,7 @@ Logs go through `package:logging` to `dart:developer`, so they show up in the `f
 
 ## Checks
 
-These must pass, with **no** issues, before a change is committed:
+These must pass, with **no** issues, before a change is committed (`task check` runs all three):
 
 ```bash
 dart format --output=none --set-exit-if-changed .
