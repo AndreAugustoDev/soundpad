@@ -1,0 +1,68 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
+import 'package:soundpad/src/model.dart';
+import 'package:soundpad/src/scanner.dart';
+
+void main() {
+  late Directory root;
+
+  setUp(() async => root = await Directory.systemTemp.createTemp('soundpad_test_'));
+  tearDown(() async => root.delete(recursive: true));
+
+  Future<void> touch(String relative) async {
+    final file = File(p.join(root.path, relative));
+    await file.parent.create(recursive: true);
+    await file.writeAsString('');
+  }
+
+  test('pairs covers case-insensitively and sorts sounds by name', () async {
+    await touch('memes/b.mp3');
+    await touch('memes/A.WAV');
+    await touch('memes/a.PNG');
+    await touch('memes/notes.txt');
+    await touch('memes/orphan.jpg');
+
+    final sounds = await scanSoundsInDir(Directory(p.join(root.path, 'memes')));
+    expect(sounds.map((s) => s.name), ['A', 'b']);
+    expect(sounds[0].imagePath, p.join(root.path, 'memes', 'a.PNG'));
+    expect(sounds[1].imagePath, isNull);
+  });
+
+  test('lists one sorted category per folder and ignores loose and nested files', () async {
+    await touch('zeta/z.ogg');
+    await touch('alpha/a.flac');
+    await touch('alpha/nested/deep.mp3');
+    await touch('loose.mp3');
+    await Directory(p.join(root.path, 'empty')).create();
+
+    final library = await scanLibrary(root);
+    expect(library, isNotNull);
+    expect(library!.map((c) => c.name), ['alpha', 'empty', 'zeta']);
+    expect(library[0].sounds.map((s) => s.name), ['a']);
+    expect(library[1].sounds, isEmpty);
+  });
+
+  test('reports an unreadable library as null', () async {
+    expect(await scanLibrary(Directory(p.join(root.path, 'missing'))), isNull);
+  });
+
+  test('rescanning an unchanged folder yields an equal library', () async {
+    await touch('memes/horn.mp3');
+    await touch('memes/horn.png');
+    final first = await scanLibrary(root);
+    final second = await scanLibrary(root);
+    expect(sameLibrary(first!, second!), isTrue);
+
+    await touch('memes/new.mp3');
+    expect(sameLibrary(first, (await scanLibrary(root))!), isFalse);
+  });
+
+  test('models compare by value', () {
+    const a = SoundItem(name: 'x', path: '/x.mp3');
+    const b = SoundItem(name: 'x', path: '/x.mp3');
+    expect(a, b);
+    expect(const CategoryTab(name: 'c', sounds: [a]), const CategoryTab(name: 'c', sounds: [b]));
+  });
+}
