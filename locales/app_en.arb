@@ -1,0 +1,87 @@
+{
+  "@@locale": "en",
+  "languageName": "English (US)",
+  "@languageName": { "description": "The language's own name, shown in the language picker." },
+
+  "topBarSearchHint": "Search all sounds",
+  "@topBarSearchHint": { "description": "Placeholder of the search box above the grid." },
+  "topBarClearSearch": "Clear search",
+  "@topBarClearSearch": { "description": "Tooltip of the button that empties the search box." },
+  "topBarLanguage": "Language",
+  "@topBarLanguage": { "description": "Tooltip of the language picker." },
+  "topBarSwitchToLight": "Switch to light theme",
+  "@topBarSwitchToLight": { "description": "Tooltip of the theme toggle while the dark theme is shown." },
+  "topBarSwitchToDark": "Switch to dark theme",
+  "@topBarSwitchToDark": { "description": "Tooltip of the theme toggle while the light theme is shown." },
+  "topBarMute": "Mute",
+  "@topBarMute": { "description": "Tooltip of the mute toggle while sound is on." },
+  "topBarUnmute": "Unmute",
+  "@topBarUnmute": { "description": "Tooltip of the mute toggle while muted." },
+
+  "sidebarCategories": "Categories",
+  "@sidebarCategories": { "description": "Caption above the category list." },
+
+  "gridSearchResults": "Search results",
+  "@gridSearchResults": { "description": "Grid heading while searching." },
+  "gridSoundCount": "{count, plural, =1{1 sound} other{{count} sounds}}",
+  "@gridSoundCount": {
+    "description": "Number of pads shown in the grid.",
+    "placeholders": { "count": { "type": "int" } }
+  },
+
+  "playbackPlay": "Play",
+  "@playbackPlay": { "description": "Context menu entry that plays a pad." },
+  "playbackStop": "Stop",
+  "@playbackStop": { "description": "Stop button and context menu entry." },
+  "playbackStopHint": "Stop (Esc)",
+  "@playbackStopHint": { "description": "Tooltip of the stop button in the now-playing bar." },
+  "playbackUnknownSound": "Unknown",
+  "@playbackUnknownSound": { "description": "Name shown when the playing file is no longer in the library." },
+
+  "deleteMenu": "Delete file…",
+  "@deleteMenu": { "description": "Context menu entry that asks to delete a pad's file." },
+  "deleteTitle": "Delete file?",
+  "@deleteTitle": { "description": "Title of the delete confirmation dialog." },
+  "deleteBody": "\"{fileName}\" will be permanently deleted from disk.",
+  "@deleteBody": {
+    "description": "Body of the delete confirmation dialog.",
+    "placeholders": { "fileName": { "type": "String" } }
+  },
+  "deleteIrreversible": "This cannot be undone.",
+  "@deleteIrreversible": { "description": "Warning under the delete confirmation body." },
+  "deleteConfirm": "Delete",
+  "@deleteConfirm": { "description": "Button that confirms the deletion." },
+  "deleteCancel": "Cancel",
+  "@deleteCancel": { "description": "Button that closes the delete dialog without deleting." },
+
+  "emptyNoCategoriesTitle": "No categories yet",
+  "@emptyNoCategoriesTitle": { "description": "Shown when sounds/ has no subfolders." },
+  "emptyNoCategoriesBody": "Create subfolders with audio files (mp3, wav, ogg, flac) inside:",
+  "@emptyNoCategoriesBody": { "description": "Followed by the path of the sounds folder." },
+  "emptyCoverTip": "Pair an image with the same name to use it as the pad cover.",
+  "@emptyCoverTip": { "description": "Tip under the empty library message." },
+  "emptyFolderTitle": "This folder is empty",
+  "@emptyFolderTitle": { "description": "Shown when the selected category has no sounds." },
+  "emptyFolderBody": "Drop supported audio files into it; they appear automatically.",
+  "@emptyFolderBody": { "description": "Body of the empty category message." },
+  "emptyNoMatchesTitle": "No matches",
+  "@emptyNoMatchesTitle": { "description": "Shown when the search finds nothing." },
+  "emptyNoMatchesBody": "No sound matches \"{query}\".",
+  "@emptyNoMatchesBody": {
+    "description": "Body of the no-matches message.",
+    "placeholders": { "query": { "type": "String" } }
+  },
+
+  "errorsDismiss": "Dismiss",
+  "@errorsDismiss": { "description": "Tooltip of the button that hides the error bar." },
+  "errorsCreateFolderFailed": "Could not create {path}: {error}",
+  "@errorsCreateFolderFailed": {
+    "description": "The sounds folder could not be created.",
+    "placeholders": { "path": { "type": "String" }, "error": { "type": "String" } }
+  },
+  "errorsDeleteFailed": "Could not delete {path}: {error}",
+  "@errorsDeleteFailed": {
+    "description": "A sound file could not be deleted.",
+    "placeholders": { "path": { "type": "String" }, "error": { "type": "String" } }
+  }
+}

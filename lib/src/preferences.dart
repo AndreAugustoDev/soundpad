@@ -1,0 +1,73 @@
+/// Saved preferences: the interface language and the theme, nothing else.
+library;
+
+import 'package:logging/logging.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+final Logger _log = Logger('preferences');
+
+/// Storage key of the chosen interface language, as a locale tag such as `pt`.
+const String languageKey = 'language';
+
+/// Storage key of the chosen theme: `dark`, `light` or `system`.
+const String themeKey = 'theme';
+
+/// The stored name of a theme mode. See [parseThemeMode].
+String themeModeName(ThemeMode mode) => switch (mode) {
+  ThemeMode.dark => 'dark',
+  ThemeMode.light => 'light',
+  ThemeMode.system => 'system',
+};
+
+/// Reads a theme mode stored by [themeModeName]; `null` for an unknown value.
+ThemeMode? parseThemeMode(String? name) => switch (name) {
+  'dark' => ThemeMode.dark,
+  'light' => ThemeMode.light,
+  'system' => ThemeMode.system,
+  _ => null,
+};
+
+/// Reads and writes the saved language and theme.
+///
+/// Works without storage too: when the platform store cannot be opened, nothing is remembered and a
+/// warning is logged.
+class Preferences {
+  Preferences._(this._store);
+
+  final SharedPreferencesWithCache? _store;
+
+  /// Preferences that are never saved: every value reads as unset. For tests and previews.
+  factory Preferences.none() => Preferences._(null);
+
+  /// Opens the platform store.
+  static Future<Preferences> load() async {
+    try {
+      final store = await SharedPreferencesWithCache.create(
+        cacheOptions: const SharedPreferencesWithCacheOptions(allowList: {languageKey, themeKey}),
+      );
+      return Preferences._(store);
+    } on Object catch (err, stack) {
+      _log.warning('No persistent storage; language and theme will not be remembered', err, stack);
+      return Preferences._(null);
+    }
+  }
+
+  /// The saved locale tag, if any.
+  String? get language => _store?.getString(languageKey);
+
+  /// The saved theme mode, if any and still valid.
+  ThemeMode? get themeMode => parseThemeMode(_store?.getString(themeKey));
+
+  /// Saves both preferences.
+  Future<void> save({required Locale locale, required ThemeMode themeMode}) async {
+    final store = _store;
+    if (store == null) return;
+    try {
+      await store.setString(languageKey, locale.toLanguageTag());
+      await store.setString(themeKey, themeModeName(themeMode));
+    } on Object catch (err, stack) {
+      _log.warning('Failed to save preferences', err, stack);
+    }
+  }
+}
