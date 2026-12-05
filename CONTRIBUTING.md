@@ -1,0 +1,104 @@
+# Building and contributing
+
+This guide is for building Soundpad from source and working on its code. For what the app does and how to use it, see the [README](README.md).
+
+## Requirements
+
+- [Flutter](https://docs.flutter.dev/get-started/install) 3.50 or newer, stable channel (Dart 3.14).
+- **Windows**: Visual Studio 2022 or newer with the **Desktop development with C++** workload.
+- **Linux**: the usual Flutter desktop packages plus libmpv for audio, e.g. on Debian / Ubuntu:
+
+  ```bash
+  sudo apt-get install clang cmake ninja-build pkg-config libgtk-3-dev libmpv-dev
+  ```
+
+- **macOS**: Xcode and CocoaPods.
+
+`flutter doctor` tells you what is missing. The first build downloads libmpv for [media_kit](https://pub.dev/packages/media_kit) on Windows and macOS.
+
+## Build and run
+
+From the repository root:
+
+```bash
+flutter pub get                # also generates lib/l10n/ from locales/
+flutter run -d windows         # or -d linux, -d macos
+flutter build windows          # release build
+```
+
+The release build goes to `build/windows/x64/runner/Release/` (`build/linux/x64/release/bundle/` on Linux, `build/macos/Build/Products/Release/` on macOS); ship the whole folder. The app looks for the `sounds/` folder in the **current working directory** and creates it if it is missing, so start it from the folder that should hold the library.
+
+## Logs
+
+Logs go through `package:logging` to `dart:developer`, so they show up in the `flutter run` console and in DevTools.
+
+## Checks
+
+These must pass, with **no** issues, before a change is committed:
+
+```bash
+dart format --output=none --set-exit-if-changed .
+flutter analyze
+flutter test
+```
+
+UI changes should also be checked by running the app in both the light and dark themes.
+
+## Translations
+
+Interface text uses Flutter's [gen-l10n](https://docs.flutter.dev/ui/accessibility-and-internationalization/internationalization) with ARB files. Each language is a file in [`locales/`](locales); [`app_en.arb`](locales/app_en.arb) is the template and the fallback, with a description of every message.
+
+```json
+"deleteBody": "\"{fileName}\" will be permanently deleted from disk.",
+"@deleteBody": {
+  "description": "Body of the delete confirmation dialog.",
+  "placeholders": { "fileName": { "type": "String" } }
+}
+```
+
+```dart
+AppLocalizations.of(context).deleteBody(name)
+```
+
+`flutter test` fails when a language misses a message or uses different variables than `app_en.arb`.
+
+- **Add a text**: add the message and its `@` entry to `app_en.arb`, and the message to every other locale.
+- **Add a language**: copy `app_en.arb` to `app_<language code>.arb` (e.g. `app_es.arb`), set `@@locale` and `languageName` (the language's own name), and translate the messages. It shows up in the language menu and is picked automatically when the system uses that language.
+
+Then run the app, pick the language from the menu at the bottom of the sidebar and check that the text fits.
+
+## Project layout
+
+```text
+assets/fonts/       # Inter font (SIL Open Font License 1.1)
+locales/            # ARB translations, one file per language
+lib/
+├── main.dart       # Bootstrap, logging, media backend
+└── src/
+    ├── app.dart         # App root, main page, shortcuts, delete dialog
+    ├── audio.dart       # Playback, volume, mute, position
+    ├── i18n.dart        # Available languages and system language detection
+    ├── model.dart       # SoundItem, CategoryTab
+    ├── pad.dart         # Pad, marquee title, category row
+    ├── panels.dart      # Sidebar, search, volume, bottom bars
+    ├── preferences.dart # Saved language and theme
+    ├── scanner.dart     # Disk scan and cover pairing
+    ├── theme.dart       # Colors, corners, fonts
+    └── ui.dart          # Grid layout, formatting, drawn icons
+test/               # Unit and widget tests
+windows/ linux/ macos/   # Platform runners (window title and size)
+```
+
+Architecture, verified API notes for Flutter 3.50 and media_kit 1.2, and code rules are in [AGENTS.md](AGENTS.md).
+
+## Commits
+
+Commits follow Conventional Commits with a leading [gitmoji](https://gitmoji.dev), e.g. `✨ feat(app): add global search`. Scopes, checks and examples are in [`.agents/skills/conventional-commits-emoji`](.agents/skills/conventional-commits-emoji/project.md).
+
+Do not commit anything from `sounds/`: it holds local, third-party audio and is ignored by git.
+
+## License
+
+Soundpad is licensed under either of [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option.
+
+Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in the work by you, as defined in the Apache-2.0 license, shall be dual licensed as above, without any additional terms or conditions.

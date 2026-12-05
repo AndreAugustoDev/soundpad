@@ -1,0 +1,54 @@
+# 🎛 Soundpad
+
+A simple soundboard for your desktop (Windows, Linux and macOS). Put your audio files in folders and play them with one click from a grid of pads.
+
+## What it does
+
+- **Your folders become categories.** Each folder inside `sounds/` is a category, and each audio file in it becomes a pad.
+- **Pads can have pictures.** Put an image next to a sound with the same name, like `airhorn.mp3` and `airhorn.png`, and it becomes the pad's cover. Pads without one get their own color.
+- **Changes show up on their own.** Add, rename or delete files while the app is open; the pads update in a moment.
+- **Find any sound fast** with search across every category.
+- **See what's playing**, with the elapsed and total time.
+- **Volume and mute** controls. Unmuting brings back your previous volume.
+- **Light and dark themes.** Soundpad remembers your choice.
+- **English and Portuguese.** Soundpad starts in your system's language and can be switched from the 🌐 menu at the bottom of the sidebar. The language you pick is kept for next time.
+
+## Getting started
+
+Soundpad has no ready-made download yet, so it has to be built from source. See [Building and contributing](CONTRIBUTING.md).
+
+The first time it opens, Soundpad creates an empty `sounds` folder next to where it was started. Fill it like this:
+
+```text
+sounds/
+├── memes/
+│   ├── airhorn.mp3
+│   ├── airhorn.png
+│   └── sad-trombone.ogg
+└── music/
+    └── intro.flac
+```
+
+- Sounds go **inside a category folder**. Files placed directly in `sounds/`, or in folders inside a category, are not shown.
+- Supported sounds: **MP3, WAV, OGG, FLAC**.
+- Supported pictures: **PNG, JPG, JPEG, WEBP**.
+
+## How to use
+
+| To…              | Do this                                                                      |
+| ---------------- | ---------------------------------------------------------------------------- |
+| Play a sound     | Click its pad. Clicking another pad switches to it.                          |
+| Stop             | Click the playing pad again, click **Stop**, or press `Esc`.                 |
+| Search           | Press `Ctrl+F` (`⌘F` on macOS) and type. `Esc` clears the search.            |
+| Delete a sound   | Right-click its pad and choose **Delete file…**. You'll be asked to confirm. |
+| Change the theme | Click ☀ / 🌙 at the bottom of the sidebar.                                    |
+| Mute             | Click 🔊 / 🔇 next to the volume slider.                                       |
+
+> [!CAUTION]
+> Deleting a sound from Soundpad removes the file from your computer for good. It does not go to the Recycle Bin or Trash.
+
+## License
+
+Soundpad is free and open source, available under either the [MIT License](LICENSE-MIT) or the [Apache License 2.0](LICENSE-APACHE), at your option.
+
+The bundled [Inter](https://rsms.me/inter/) font is licensed under the [SIL Open Font License 1.1](assets/fonts/Inter-LICENSE.txt).
