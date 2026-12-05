@@ -1,0 +1,159 @@
+# AGENTS.md — Development & Architecture Guidelines
+
+This document establishes architectural standards, development rules, and operational constraints for AI agents and human developers contributing to **Soundpad**, a desktop soundboard written in Flutter.
+
+---
+
+## 1. Project Overview
+
+- Every subfolder of `sounds/` becomes a **category** in the left sidebar; every supported audio file inside it becomes a **square pad**.
+- An image sharing the audio file's stem (case-insensitive) becomes the pad cover, e.g. `SOUND.mp3` + `SOUND.png`.
+- Supported audio: `mp3`, `wav`, `ogg`, `flac`. Supported covers: `png`, `jpg`, `jpeg`, `webp`.
+- The library is re-synchronized with disk every 500 ms, so files added, renamed or deleted externally show up without a restart.
+- `sounds/` is resolved relative to the working directory and made absolute once at startup (`p.absolute`). Run the app from the repository root.
+- Targets: Windows, Linux and macOS desktop. There is no web or mobile target (the app needs `dart:io` and libmpv).
+
+---
+
+## 2. Toolchain & Dependencies
+
+- **Flutter 3.50 stable / Dart 3.14**. Material lives in the separate **`material_ui`** package: import `package:material_ui/material_ui.dart`, never the deprecated `package:flutter/material.dart`. `material_ui` re-exports `widgets.dart` but not all of `foundation.dart`: import `package:flutter/foundation.dart` for `ValueListenable`, `defaultTargetPlatform` and friends.
+- **Always check `pubspec.yaml` / `pubspec.lock` first** and use the modern, non-deprecated API of the exact resolved version. Never rely on legacy conventions or training-data memory. When unsure, read the package source in the pub cache (`flutter pub cache` dir, `hosted/pub.dev/<package>-<version>`) or its page on pub.dev for that version.
+
+| Package              | Version | Role                                                    |
+| -------------------- | ------- | ------------------------------------------------------- |
+| `material_ui`        | 1.12    | Material widgets, themes and `GlobalMaterialLocalizations` |
+| `media_kit`          | 1.2     | Audio playback through libmpv                            |
+| `media_kit_libs_audio` | 1.0   | Bundles libmpv (audio only) on Windows and macOS; Linux uses the system `libmpv` |
+| `shared_preferences` | 2.5     | Saved language and theme                                 |
+| `intl`               | 0.20    | Plurals and formatting for the generated localizations  |
+| `logging`            | 1.3     | Structured logging                                      |
+| `path`               | 1.9     | Path manipulation                                       |
+| `flutter_lints`      | 6.0 (dev) | Lint set, extended in `analysis_options.yaml`         |
+
+### Version-specific API notes (already verified — follow them)
+
+- **Flutter 3.50 / material_ui 1.12**
+  - Localizations: the generated `AppLocalizations.localizationsDelegates` already includes `GlobalMaterialLocalizations.delegates` from `material_ui`. Do not add `flutter_localizations` as a dependency.
+  - Theme extensions: app colors are a `ThemeExtension<Palette>` registered in `ThemeData.extensions`.
+  - Colors: `Color.withValues(alpha: ..)` (not the deprecated `withOpacity`). Build hashed colors with `HSVColor`, which works on sRGB components.
+- **media_kit 1.2**
+  - Call `MediaKit.ensureInitialized()` in `main` before creating a `Player`.
+  - `Player()` → `open(Media(path))` plays at once; `stop()`; `setVolume(0..100)` (the engine stores `0.0..1.0` and multiplies).
+  - State: `player.state.position` / `player.state.duration` (`Duration.zero` while unknown). Completion: `player.stream.completed` emits `true`. Errors: `player.stream.error`.
+- **shared_preferences 2.5**: use `SharedPreferencesWithCache.create(cacheOptions: SharedPreferencesWithCacheOptions(allowList: {..}))`, not the legacy `SharedPreferences.getInstance()`.
+- **Window**: title, initial size (960×640) and minimum size (600×400) are set in the platform runners (`windows/runner/main.cpp` + `WM_GETMINMAXINFO` in `win32_window.cpp`, `linux/runner/my_application.cc`, `macos/Runner/MainFlutterWindow.swift`). No window plugin is used.
+
+---
+
+## 3. System Architecture
+
+```sh
+assets/fonts/      # Inter Regular and SemiBold (SIL OFL 1.1), registered as the Inter family in pubspec.yaml
+l10n.yaml          # gen-l10n settings: locales/*.arb → lib/l10n/ (generated, ignored by git)
+locales/           # app_<lang>.arb per language; app_en.arb is the template and fallback
+lib/
+├── main.dart      # Bootstrap: logging, MediaKit, saved preferences, sounds folder, runApp
+└── src/
+    ├── app.dart         # SoundpadApp (locale, theme mode) and HomePage: sync, PadActions, shortcuts, dialog
+    ├── audio.dart       # AudioEngine: the single Player, volume/mute, position ticks
+    ├── i18n.dart        # Shipped locales, native names, OS language matching
+    ├── model.dart       # Pure data: SoundItem, CategoryTab (value equality)
+    ├── pad.dart         # Custom-painted widgets: SoundPad, Marquee, CategoryRow
+    ├── panels.dart      # Sidebar, SearchBox, VolumeControls, GridHeading, EmptyState, StatusBar, NowPlayingBar
+    ├── preferences.dart # Saved language and theme
+    ├── scanner.dart     # Async disk scan: category discovery, audio/cover pairing
+    ├── theme.dart       # Palette (dark/light), radii, semibold(), buildTheme()
+    └── ui.dart          # Layout math, formatting, padColors, drawn icons (wave, play, stop)
+test/              # Unit tests per module and a widget smoke test of the whole app
+windows/ linux/ macos/  # Platform runners (window title and size live here)
+```
+
+### Architectural Principles
+
+1. **Separation of Concerns**
+   - `model`: pure domain data. Must not import Flutter, audio or I/O packages.
+   - `audio`: owns the single `Player`. Exposes `play`, `stop`, `setVolume`, `setMuted`, `currentPath`, `isPlaying`, `volume`, `isMuted` and `progress`. Mute is separate from volume, so unmuting restores the previous level. `AudioEngine.disabled()` builds an engine without a player for tests. The engine is created in `main` and passed to `SoundpadApp`.
+   - `scanner`: all filesystem reads, asynchronous. `scanLibrary` returns the categories, or `null` when `sounds/` cannot be read (the app then keeps its current library). The app replaces its library only when `sameLibrary` says it differs.
+   - `ui`: stateless layout math and painting helpers (`calculateComfortableSide`, `fitSquareToWidth`, `formatDuration`, `formatPosition`, `progressFraction`, `padColors`, `paintWave` / `paintPlayIcon` / `paintStopIcon`, `WaveIcon`, constants such as `padSpacing`).
+   - `pad` / `panels`: widgets that render the state they are given and report intent through callbacks. They never touch the engine or the disk themselves (except `VolumeControls`, which calls `setVolume` / `setMuted`).
+   - `theme`: the `Palette` of each theme (`Palette.dark`, `Palette.light`), `radius` / `radiusCard`, `semibold(size)` and `buildTheme(brightness)`. Read colors with `Palette.of(context)`.
+   - `i18n`: language selection only. `availableLocales()` lists the shipped locales (fallback first), `nativeName` reads each one's `languageName`, `detect` picks the first OS language with a locale (exact tag, then language code).
+   - `preferences`: reads and writes the language and theme. `Preferences.none()` never saves, for tests.
+   - `app`: wires everything together. `SoundpadApp` holds the locale and theme mode; `HomePage` holds the library, selection, search, status error and the sync timer.
+
+2. **UI Isolate**
+   - **Never block the UI isolate.** Disk scanning uses async `Directory.list` and runs at most once at a time (`_syncing` guard), every `syncInterval` (500 ms). **List each directory exactly once** per pass and pair covers through an in-memory map. Never `stat` or list per file.
+   - If the library grows large enough to cause jank, move scanning to an isolate (`Isolate.run`) or a file watcher instead of shortening the interval.
+
+3. **Deferred Mutations**
+   - Widgets never mutate the library or the engine while building. User intent becomes a `PadAction` value (`PlayAction`, `StopAction`, `AskDeleteAction`) applied by `HomePage._apply` from event callbacks and menu results.
+   - Pass existing lists to widgets. Never copy whole collections just to satisfy a widget's API.
+
+4. **Resource-Conscious Rebuilds**
+   - Flutter only paints when something changes; keep it that way. Nothing runs every frame at rest.
+   - `AudioEngine` notifies its listeners only when a track starts or stops or volume/mute change. The position is published separately on `progress` (a `ValueListenable`) every `playbackTick` (50 ms), **only while a track plays**. Only the playing pad and the now-playing bar listen to it.
+   - Animations must be opt-in. The title `Marquee` runs a `Ticker` **only while its pad is hovered or playing and the title overflows**; idle pads show truncated text with `…`. Hover fades use `TweenAnimationBuilder` (`hoverFade`, 120 ms).
+
+---
+
+## 4. Development Standards & Conventions
+
+### 4.1 Code Style & Documentation
+
+- **Language**: code, comments, library docs (`library;` with `///`), member docs (`///`) and commit messages are written in clear, concise English following [Effective Dart: Documentation](https://dart.dev/effective-dart/documentation). `public_member_api_docs` is on.
+- **Commits**: Conventional Commits prefixed with an emoji, e.g. `✨ feat(app): add global search`. Follow the agent skill `.agents/skills/conventional-commits-emoji/SKILL.md` (generic workflow and emoji table) together with `project.md` next to it (this repository's scopes, checks and exclusions).
+- **Formatting**: run `dart format .`. The page width is 120, set under `formatter:` in `analysis_options.yaml`. Keep imports ordered dart / package / relative (`directives_ordering`).
+- **Error Handling**
+  - No `!` on values that come from user input, disk I/O or the audio backend; handle `null` instead. Never swallow errors silently: catch, log, and surface if the user should know.
+  - Errors the user should know about (failed delete, failed folder creation) go to `_statusError` as a `StatusError` subclass, shown in the dismissible bottom status bar, **and** to the log.
+  - Fire-and-forget futures are wrapped in `unawaited(..)` (`unawaited_futures` is on) and must handle their own errors.
+- **Logging**: use `package:logging` with one `Logger` per library (`Logger('scanner')`), forwarded to `dart:developer` `log` in `main`. Never use `print` / `debugPrint`.
+
+### 4.2 UI & Layout Rules
+
+- **Square pads**: pads are custom widgets (`SoundPad`), not buttons. Size is always width == height. `calculateComfortableSide` picks a preferred side from the average title width (clamped 110–190), and `fitSquareToWidth` returns the column count and stretched side so whole columns fill the width; the grid is a lazy `GridView.builder`.
+- **Pad layers** (in order): cover image or hashed `padColors` fill → hover/press tint → center icon (wave at rest on placeholders, play on hover, stop and elapsed time in `accent` while playing; a dark round badge behind it on covers) → title scrim (covers only) → title (truncated or marquee) → progress strip (while playing) → border (the palette's `accent` while playing).
+- **Colors and shapes**: never hardcode colors in widgets or panels. Read them from `Palette.of(context)` (`accent`, `panel`, `textMuted`, ...) and use `radius` / `radiusCard` for corners. A new color goes into `Palette` with a value for **both** themes (and into `copyWith` / `lerp`). The only exceptions are scrims and shadows over images (`Colors.black.withValues(..)`), white text over covers, and the hashed placeholder colors.
+- **Fonts**: Inter is the app font. Use `semibold(size)` for titles and emphasis. Prefer Material icons or the drawn icons in `ui.dart` over emoji.
+- **Text metrics** come from `TextPainter` with the context's `TextScaler`.
+- **Clipping**: pads clip to their rounded rect (`ClipRRect`); the marquee clips to its box (`ClipRect`).
+- **Accessibility**: custom widgets wrap themselves in `Semantics(button: true, label: ..)` (plus `selected` where it applies) and show `SystemMouseCursors.click` when clickable. Icon-only buttons have a `tooltip`.
+- **Destructive actions require confirmation**: deleting a file goes through `AskDeleteAction` and the confirmation dialog. Never delete straight from a context menu.
+- **Keyboard shortcuts**: `Ctrl+F` (`⌘F` on macOS) focuses search, `Esc` clears the search or else stops playback. They are handled by `HomePage._onKey`, a `HardwareKeyboard` handler, so they work wherever the focus is (also after clicking a pad) and are ignored while a dialog or menu (another route) is open. Keep new shortcuts there.
+- **Search** filters by name across **all** categories; the sidebar then highlights no category, and clicking one clears the search.
+- **Internationalization**: never hardcode user-facing text. Add the message to `locales/app_en.arb` with an `@` description (and `placeholders` for variables) and to **every** other `locales/app_<lang>.arb`, then read it with `AppLocalizations.of(context).messageId`. Message IDs are camelCase and prefixed by area (`topBar`, `sidebar`, `grid`, `playback`, `delete`, `empty`, `errors`). Plurals use ICU syntax (`{count, plural, =1{..} other{..}}`). `test/i18n_test.dart` fails when a locale misses a message or uses different variables. Store errors unformatted (`StatusError`) so they follow language changes. Log messages stay in English.
+
+### 4.3 Filesystem & State Synchronization
+
+- **Saved preferences**: only the language (`language`, a locale tag such as `pt`) and theme (`theme`: `dark` / `light` / `system`) are persisted, through `shared_preferences`. They are read in `main` (`Preferences.load`) and written as soon as the user changes them. A saved value that no longer matches (e.g. a removed locale) is ignored. The window geometry is not saved.
+- **Graceful desynchronization**: files can be renamed, moved or deleted externally at any time.
+- Each sync pass rescans every category directory, so dead references disappear on the next pass. Images that fail to load fall back to the placeholder color (`errorBuilder`).
+- **Selection is tracked by name**: after a sync, the selected category is restored by name, never kept as a raw index that can drift when folders are added or removed.
+- If the playing file is deleted through the app, stop playback before removing it.
+- Covers are shown with `Image.file` and a `cacheWidth` matching the pad's physical size, so large pictures are not decoded at full resolution.
+
+---
+
+## 5. Build & Tooling
+
+- **Windows** builds need Visual Studio 2022 or newer with the "Desktop development with C++" workload. **Linux** builds need GTK 3 development files and `libmpv-dev` (runtime: `libmpv2`). **macOS** builds need Xcode.
+- The first build downloads libmpv for media_kit (Windows, macOS).
+- `lib/l10n/` is generated from `locales/` by `flutter pub get` (`generate: true`) and is not committed. Run `flutter gen-l10n` after editing an ARB file if the IDE does not.
+- `sounds/` holds local, third-party audio. Do not add new media to version control without the maintainer's approval.
+
+---
+
+## 6. Verification Checklist Before Submitting Code
+
+- [ ] `pubspec.yaml` / `pubspec.lock` reviewed; every API used matches the resolved package versions (see §2 notes) and none is deprecated.
+- [ ] `dart format --output=none --set-exit-if-changed .` passes.
+- [ ] `flutter analyze` reports **no issues**.
+- [ ] `flutter test` passes.
+- [ ] No unchecked `!` on values from user input, disk I/O or the audio backend; no silently ignored errors.
+- [ ] Mutations happen in callbacks through `PadAction`s, never during build; no copying of whole collections.
+- [ ] Nothing ticks at rest; any new animation runs only while it is visibly needed.
+- [ ] Destructive actions confirmed; failures surfaced in the status bar and logged.
+- [ ] UI changes checked by running the app (`flutter run -d windows|linux|macos`), in both light and dark themes.
+- [ ] All new public classes, functions and members carry English doc comments.
+- [ ] New user-facing text added to every `locales/app_<lang>.arb` with the same variables, and checked in each language.
