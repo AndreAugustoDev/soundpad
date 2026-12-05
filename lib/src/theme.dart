@@ -1,0 +1,246 @@
+/// Visual theme: color palettes, corner radii, text styles and the [ThemeData] of the light and dark themes.
+///
+/// Widgets read colors from [Palette.of] instead of hardcoding them. A new color goes into [Palette] with a
+/// value for both [Palette.dark] and [Palette.light].
+library;
+
+import 'dart:ui' show lerpDouble;
+
+import 'package:material_ui/material_ui.dart';
+
+/// Corner radius of buttons, inputs and menu items.
+const double radius = 8;
+
+/// Corner radius of cards, pads, popups and dialogs.
+const double radiusCard = 12;
+
+/// Font family of every text: Inter Regular, with Inter SemiBold at [FontWeight.w600].
+const String fontFamily = 'Inter';
+
+/// A [TextStyle] in Inter SemiBold, for titles and emphasis.
+TextStyle semibold(double size, {Color? color}) =>
+    TextStyle(fontFamily: fontFamily, fontSize: size, fontWeight: FontWeight.w600, color: color);
+
+/// Colors of one theme.
+@immutable
+class Palette extends ThemeExtension<Palette> {
+  /// Creates a palette from its colors.
+  const Palette({
+    required this.background,
+    required this.panel,
+    required this.surface,
+    required this.surfaceHover,
+    required this.border,
+    required this.text,
+    required this.textMuted,
+    required this.accent,
+    required this.onAccent,
+    required this.danger,
+    required this.warning,
+    required this.shadowAlpha,
+  });
+
+  /// Graphite dark theme with a green accent.
+  static const Palette dark = Palette(
+    background: Color(0xFF141518),
+    panel: Color(0xFF1A1C20),
+    surface: Color(0xFF24272C),
+    surfaceHover: Color(0xFF2E3138),
+    border: Color(0xFF2C2F35),
+    text: Color(0xFFE8E8EA),
+    textMuted: Color(0xFF8F929A),
+    accent: Color(0xFF3ECF8E),
+    onAccent: Color(0xFF0B2E1F),
+    danger: Color(0xFFE55C5C),
+    warning: Color(0xFFE8A83C),
+    shadowAlpha: 110 / 255,
+  );
+
+  /// Light theme with the same green accent, darkened for contrast on white.
+  static const Palette light = Palette(
+    background: Color(0xFFF4F5F7),
+    panel: Color(0xFFFFFFFF),
+    surface: Color(0xFFECEEF1),
+    surfaceHover: Color(0xFFE1E4E8),
+    border: Color(0xFFDCDFE4),
+    text: Color(0xFF1C1D21),
+    textMuted: Color(0xFF6B6F78),
+    accent: Color(0xFF1F9E6A),
+    onAccent: Color(0xFFFFFFFF),
+    danger: Color(0xFFC93C3C),
+    warning: Color(0xFFB77912),
+    shadowAlpha: 40 / 255,
+  );
+
+  /// Central area behind the pad grid.
+  final Color background;
+
+  /// Sidebar and bottom bars, popups and dialogs.
+  final Color panel;
+
+  /// Inputs and widgets at rest.
+  final Color surface;
+
+  /// Widgets under the pointer.
+  final Color surfaceHover;
+
+  /// Hairlines and separators.
+  final Color border;
+
+  /// Body text.
+  final Color text;
+
+  /// Secondary text: hints, counts, captions.
+  final Color textMuted;
+
+  /// Highlight for the playing pad, progress, selection and primary actions.
+  final Color accent;
+
+  /// Text and icons drawn on top of [accent].
+  final Color onAccent;
+
+  /// Destructive actions and errors.
+  final Color danger;
+
+  /// Warnings.
+  final Color warning;
+
+  /// Opacity of the shadow under popups and dialogs.
+  final double shadowAlpha;
+
+  /// The palette of the theme shown at [context].
+  static Palette of(BuildContext context) =>
+      Theme.of(context).extension<Palette>() ?? (Theme.of(context).brightness == Brightness.dark ? dark : light);
+
+  @override
+  Palette copyWith({
+    Color? background,
+    Color? panel,
+    Color? surface,
+    Color? surfaceHover,
+    Color? border,
+    Color? text,
+    Color? textMuted,
+    Color? accent,
+    Color? onAccent,
+    Color? danger,
+    Color? warning,
+    double? shadowAlpha,
+  }) => Palette(
+    background: background ?? this.background,
+    panel: panel ?? this.panel,
+    surface: surface ?? this.surface,
+    surfaceHover: surfaceHover ?? this.surfaceHover,
+    border: border ?? this.border,
+    text: text ?? this.text,
+    textMuted: textMuted ?? this.textMuted,
+    accent: accent ?? this.accent,
+    onAccent: onAccent ?? this.onAccent,
+    danger: danger ?? this.danger,
+    warning: warning ?? this.warning,
+    shadowAlpha: shadowAlpha ?? this.shadowAlpha,
+  );
+
+  @override
+  Palette lerp(Palette? other, double t) {
+    if (other == null) return this;
+    Color mix(Color a, Color b) => Color.lerp(a, b, t) ?? b;
+    return Palette(
+      background: mix(background, other.background),
+      panel: mix(panel, other.panel),
+      surface: mix(surface, other.surface),
+      surfaceHover: mix(surfaceHover, other.surfaceHover),
+      border: mix(border, other.border),
+      text: mix(text, other.text),
+      textMuted: mix(textMuted, other.textMuted),
+      accent: mix(accent, other.accent),
+      onAccent: mix(onAccent, other.onAccent),
+      danger: mix(danger, other.danger),
+      warning: mix(warning, other.warning),
+      shadowAlpha: lerpDouble(shadowAlpha, other.shadowAlpha, t) ?? other.shadowAlpha,
+    );
+  }
+}
+
+/// Builds the [ThemeData] of one theme from its [Palette].
+ThemeData buildTheme(Brightness brightness) {
+  final p = brightness == Brightness.dark ? Palette.dark : Palette.light;
+  final scheme = ColorScheme(
+    brightness: brightness,
+    primary: p.accent,
+    onPrimary: p.onAccent,
+    secondary: p.accent,
+    onSecondary: p.onAccent,
+    error: p.danger,
+    onError: Colors.white,
+    surface: p.panel,
+    onSurface: p.text,
+    onSurfaceVariant: p.textMuted,
+    outline: p.border,
+    outlineVariant: p.border,
+    surfaceContainerHighest: p.surface,
+  );
+  const shapeSmall = RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(radius)));
+  const shapeCard = RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(radiusCard)));
+
+  final base = ThemeData(
+    brightness: brightness,
+    colorScheme: scheme,
+    fontFamily: fontFamily,
+    visualDensity: VisualDensity.compact,
+    scaffoldBackgroundColor: p.background,
+    canvasColor: p.panel,
+    dividerColor: p.border,
+    hoverColor: p.surfaceHover,
+    splashFactory: NoSplash.splashFactory,
+    extensions: [p],
+  );
+  return base.copyWith(
+    textTheme: base.textTheme.apply(bodyColor: p.text, displayColor: p.text),
+    dividerTheme: DividerThemeData(color: p.border, thickness: 1, space: 1),
+    tooltipTheme: TooltipThemeData(
+      waitDuration: const Duration(milliseconds: 500),
+      textStyle: TextStyle(fontFamily: fontFamily, fontSize: 12, color: p.text),
+      decoration: BoxDecoration(
+        color: p.panel,
+        border: Border.all(color: p.border),
+        borderRadius: BorderRadius.circular(radius),
+      ),
+    ),
+    popupMenuTheme: PopupMenuThemeData(
+      color: p.panel,
+      surfaceTintColor: Colors.transparent,
+      shape: shapeSmall.copyWith(side: BorderSide(color: p.border)),
+      elevation: 6,
+      shadowColor: Colors.black.withValues(alpha: p.shadowAlpha),
+      textStyle: TextStyle(fontFamily: fontFamily, fontSize: 14, color: p.text),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: p.panel,
+      surfaceTintColor: Colors.transparent,
+      shape: shapeCard.copyWith(side: BorderSide(color: p.border)),
+      elevation: 8,
+      shadowColor: Colors.black.withValues(alpha: p.shadowAlpha),
+      titleTextStyle: semibold(20, color: p.text),
+      contentTextStyle: TextStyle(fontFamily: fontFamily, fontSize: 14, color: p.text),
+    ),
+    sliderTheme: SliderThemeData(
+      trackHeight: 4,
+      activeTrackColor: p.accent,
+      inactiveTrackColor: p.border,
+      thumbColor: p.accent,
+      overlayShape: SliderComponentShape.noOverlay,
+      thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
+      disabledActiveTrackColor: p.textMuted,
+      disabledThumbColor: p.textMuted,
+      disabledInactiveTrackColor: p.border,
+    ),
+    textSelectionTheme: TextSelectionThemeData(cursorColor: p.accent, selectionColor: p.accent.withValues(alpha: 0.35)),
+    iconButtonTheme: IconButtonThemeData(
+      style: IconButton.styleFrom(foregroundColor: p.textMuted, shape: shapeSmall),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(foregroundColor: p.text, shape: shapeSmall),
+    ),
+  );
+}
