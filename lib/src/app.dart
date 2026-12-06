@@ -166,19 +166,10 @@ final class AskDeleteAction extends PadAction {
   final String path;
 }
 
-/// Pick an image file and make it the cover of the sound at [path].
-final class ChooseCoverAction extends PadAction {
-  /// Creates the action choosing a cover for [path].
-  const ChooseCoverAction(this.path);
-
-  /// Audio file whose cover changes.
-  final String path;
-}
-
-/// Ask for a web address and make the image there the cover of the sound at [path].
-final class AskCoverUrlAction extends PadAction {
-  /// Creates the action asking for a cover address for [path].
-  const AskCoverUrlAction(this.path);
+/// Ask for an image, by web address or file, and make it the cover of the sound at [path].
+final class AskCoverAction extends PadAction {
+  /// Creates the action asking for a cover for [path].
+  const AskCoverAction(this.path);
 
   /// Audio file whose cover changes.
   final String path;
@@ -297,27 +288,9 @@ class _HomePageState extends State<HomePage> {
         await _audio.stop();
       case AskDeleteAction(:final path):
         if (await _confirmDelete(path)) await _deleteSound(path);
-      case ChooseCoverAction(:final path):
-        if (await _chooseCoverFile(path) case final image?) await _setCover(path, () => setCoverFromFile(path, image));
-      case AskCoverUrlAction(:final path):
-        final url = await showDialog<Uri>(context: context, builder: (_) => const _CoverUrlDialog());
-        if (url != null) await _setCover(path, () => setCoverFromUrl(path, url));
-    }
-  }
-
-  /// Shows the system file picker for a cover of the sound at [path]; the image's path, or `null` when the user
-  /// cancels or the picker fails.
-  Future<String?> _chooseCoverFile(String path) async {
-    final l10n = AppLocalizations.of(context);
-    try {
-      final file = await openFile(
-        acceptedTypeGroups: [XTypeGroup(label: l10n.coverImageFiles, extensions: supportedImageExtensions.toList())],
-      );
-      return file?.path;
-    } on Object catch (err, stack) {
-      _log.severe('Failed to open the file picker', err, stack);
-      if (mounted) setState(() => _statusError = CoverError(path, CoverProblem.file, '$err'));
-      return null;
+      case AskCoverAction(:final path):
+        final source = await showDialog<CoverSource>(context: context, builder: (_) => const _CoverDialog());
+        if (source != null) await _setCover(path, () => setCover(path, source));
     }
   }
 
@@ -414,12 +387,8 @@ class _HomePageState extends State<HomePage> {
         ),
         const PopupMenuDivider(),
         PopupMenuItem(
-          value: ChooseCoverAction(sound.path),
-          child: _MenuEntry(icon: Icons.image_outlined, label: l10n.coverChooseFile),
-        ),
-        PopupMenuItem(
-          value: AskCoverUrlAction(sound.path),
-          child: _MenuEntry(icon: Icons.link, label: l10n.coverFromUrl),
+          value: AskCoverAction(sound.path),
+          child: _MenuEntry(icon: Icons.image_outlined, label: l10n.coverMenu),
         ),
         const PopupMenuDivider(),
         PopupMenuItem(
@@ -647,19 +616,23 @@ class _MenuEntry extends StatelessWidget {
   }
 }
 
-/// Asks for the web address of a cover image; pops the [Uri], or nothing when cancelled.
-class _CoverUrlDialog extends StatefulWidget {
-  const _CoverUrlDialog();
+/// Asks for a cover image: a pasted web address or file path, or a file picked through the folder button.
+/// Pops the [CoverSource], or nothing when cancelled.
+class _CoverDialog extends StatefulWidget {
+  const _CoverDialog();
 
   @override
-  State<_CoverUrlDialog> createState() => _CoverUrlDialogState();
+  State<_CoverDialog> createState() => _CoverDialogState();
 }
 
-class _CoverUrlDialogState extends State<_CoverUrlDialog> {
+class _CoverDialogState extends State<_CoverDialog> {
   final TextEditingController _text = TextEditingController();
 
-  /// The typed address when it can be downloaded from.
-  Uri? get _url => parseCoverUrl(_text.text);
+  /// Why the file picker failed to open, from the system; unformatted, so it follows language changes.
+  String? _pickerError;
+
+  /// The typed or picked source when it can be used.
+  CoverSource? get _source => parseCoverSource(_text.text);
 
   @override
   void initState() {
@@ -674,17 +647,36 @@ class _CoverUrlDialogState extends State<_CoverUrlDialog> {
   }
 
   void _submit() {
-    if (_url case final url?) Navigator.of(context).pop(url);
+    if (_source case final source?) Navigator.of(context).pop(source);
+  }
+
+  /// Shows the system file picker and puts the chosen image's path in the field.
+  Future<void> _browse() async {
+    final l10n = AppLocalizations.of(context);
+    setState(() => _pickerError = null);
+    try {
+      final file = await openFile(
+        acceptedTypeGroups: [XTypeGroup(label: l10n.coverImageFiles, extensions: supportedImageExtensions.toList())],
+      );
+      if (file != null) _text.text = file.path;
+    } on Object catch (err, stack) {
+      _log.severe('Failed to open the file picker', err, stack);
+      if (mounted) setState(() => _pickerError = '$err');
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final palette = Palette.of(context);
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(radius),
+      borderSide: BorderSide(color: palette.border),
+    );
     return AlertDialog(
-      title: Text(l10n.coverUrlTitle),
+      title: Text(l10n.coverTitle),
       content: SizedBox(
-        width: 420,
+        width: 460,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -696,34 +688,38 @@ class _CoverUrlDialogState extends State<_CoverUrlDialog> {
               onSubmitted: (_) => _submit(),
               style: TextStyle(fontSize: 14, color: palette.text),
               decoration: InputDecoration(
-                hintText: 'https://',
+                hintText: l10n.coverFieldHint,
+                hintStyle: TextStyle(fontSize: 14, color: palette.textMuted),
                 isDense: true,
                 filled: true,
                 fillColor: palette.surface,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(radius),
-                  borderSide: BorderSide(color: palette.border),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(radius),
-                  borderSide: BorderSide(color: palette.border),
+                border: border,
+                enabledBorder: border,
+                suffixIcon: IconButton(
+                  onPressed: () => unawaited(_browse()),
+                  tooltip: l10n.coverBrowse,
+                  icon: const Icon(Icons.folder_open_outlined, size: 18),
                 ),
               ),
             ),
             const SizedBox(height: 8),
             Text(
-              l10n.coverUrlHint(maxCoverBytes ~/ (1024 * 1024)),
+              l10n.coverFormatsHint(maxCoverBytes ~/ (1024 * 1024)),
               style: TextStyle(fontSize: 12, color: palette.textMuted),
             ),
+            if (_pickerError case final error?) ...[
+              const SizedBox(height: 6),
+              Text(l10n.errorsFilePickerFailed(error), style: TextStyle(fontSize: 12, color: palette.danger)),
+            ],
           ],
         ),
       ),
       actions: [
         TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l10n.coverCancel)),
         FilledButton(
-          onPressed: _url == null ? null : _submit,
+          onPressed: _source == null ? null : _submit,
           style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius))),
-          child: Text(l10n.coverUrlConfirm),
+          child: Text(l10n.coverConfirm),
         ),
       ],
     );

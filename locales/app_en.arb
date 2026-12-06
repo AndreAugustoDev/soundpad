@@ -83,18 +83,23 @@
   "deleteCancel": "Cancel",
   "@deleteCancel": { "description": "Button that closes the delete dialog without deleting." },
 
-  "coverChooseFile": "Choose image…",
-  "@coverChooseFile": { "description": "Context menu entry that picks a cover image file." },
-  "coverFromUrl": "Image from URL…",
-  "@coverFromUrl": { "description": "Context menu entry that asks for a cover image address." },
+  "coverMenu": "Set image…",
+  "@coverMenu": { "description": "Context menu entry that opens the cover dialog." },
+  "coverTitle": "Set image",
+  "@coverTitle": { "description": "Title of the cover dialog." },
+  "coverFieldHint": "Paste an image URL or choose a file",
+  "@coverFieldHint": { "description": "Placeholder of the cover dialog's field, which takes a web address or a file path." },
+  "coverBrowse": "Choose a file",
+  "@coverBrowse": { "description": "Tooltip of the folder button that opens the file picker." },
   "coverImageFiles": "Images",
   "@coverImageFiles": { "description": "File type filter of the cover image picker." },
-  "coverUrlTitle": "Set image from URL",
-  "@coverUrlTitle": { "description": "Title of the dialog asking for a cover image address." },
-  "coverUrlHint": "PNG, JPEG or WebP image, up to {maxMb} MB.",
-  "@coverUrlHint": { "description": "Hint under the address field.", "placeholders": { "maxMb": { "type": "int" } }},
-  "coverUrlConfirm": "Set image",
-  "@coverUrlConfirm": { "description": "Button that downloads the image and sets it as the cover." },
+  "coverFormatsHint": "PNG, JPEG or WebP image, up to {maxMb} MB.",
+  "@coverFormatsHint": {
+    "description": "Hint under the cover field.",
+    "placeholders": { "maxMb": { "type": "int" } }
+  },
+  "coverConfirm": "Set image",
+  "@coverConfirm": { "description": "Button that sets the cover from the field." },
   "coverCancel": "Cancel",
   "@coverCancel": { "description": "Button that closes the cover dialog without changes." },
 
@@ -131,6 +136,11 @@
   "errorsOutputDeviceFailed": "Could not switch the audio output: {error}",
   "@errorsOutputDeviceFailed": {
     "description": "The chosen output device could not be used.",
+    "placeholders": { "error": { "type": "String" } }
+  },
+  "errorsFilePickerFailed": "Could not open the file picker: {error}",
+  "@errorsFilePickerFailed": {
+    "description": "The system file picker failed to open.",
     "placeholders": { "error": { "type": "String" } }
   },
   "errorsCoverNotImage": "{name}: the image is not PNG, JPEG or WebP.",

@@ -31,6 +31,18 @@ void main() {
     expect(parseCoverUrl(''), isNull);
   });
 
+  test('reads the dialog field as a URL, a file URI or an absolute path', () {
+    final image = p.join(p.rootPrefix(p.current), 'pics', 'horn.png');
+    expect(parseCoverSource('https://example.com/a.png'), isA<UrlCoverSource>());
+    expect((parseCoverSource(image) as FileCoverSource).path, image);
+    // Windows' "Copy as path" wraps the path in quotes.
+    expect((parseCoverSource(' "$image" ') as FileCoverSource).path, image);
+    expect((parseCoverSource(Uri.file(image).toString()) as FileCoverSource).path, image);
+    expect(parseCoverSource('pics/horn.png'), isNull);
+    expect(parseCoverSource('ftp://example.com/a.png'), isNull);
+    expect(parseCoverSource('  '), isNull);
+  });
+
   group('with a category on disk', () {
     late Directory root;
     late String audio;

@@ -7,7 +7,7 @@ This document establishes architectural standards, development rules, and operat
 ## 1. Project Overview
 
 - Every subfolder of the sounds library becomes a **category** in the left sidebar; every supported audio file inside it becomes a **square pad**.
-- An image in the category's `covers/` folder sharing the audio file's stem (case-insensitive) becomes the pad cover, e.g. `memes/SOUND.mp3` + `memes/covers/sound.png`. Users add covers by hand or from a pad's context menu (an image file, or an image downloaded from a URL).
+- An image in the category's `covers/` folder sharing the audio file's stem (case-insensitive) becomes the pad cover, e.g. `memes/SOUND.mp3` + `memes/covers/sound.png`. Users add covers by hand or from a pad's context menu: **Set image…** opens one dialog whose field takes a pasted URL or file path, with a folder button that fills it through the file picker.
 - Supported audio: `mp3`, `wav`, `ogg`, `flac`. Supported covers: `png`, `jpg`, `jpeg`, `webp`.
 - The library is re-synchronized with disk every 500 ms, so files added, renamed or deleted externally show up without a restart.
 - The library is a `Soundpad` folder inside the **XDG music directory, on every system** (`folders.defaultSoundsDir`): `$XDG_MUSIC_DIR`, else the `XDG_MUSIC_DIR` entry of `$XDG_CONFIG_HOME/user-dirs.dirs` (default `~/.config`), else `Music` in the home folder (`$HOME`, or `%USERPROFILE%` on Windows). It is resolved once at startup and created if missing. The settings page shows it and opens it in the file manager.
@@ -89,7 +89,7 @@ windows/ linux/ macos/  # Platform runners (window title and size live here)
    - `theme`: the `Palette` of each theme (`Palette.dark`, `Palette.light`), `radius` / `radiusCard`, `semibold(size)` and `buildTheme(brightness)`. Read colors with `Palette.of(context)`.
    - `i18n`: language selection only. `availableLocales()` lists the shipped locales (fallback first), `nativeName` reads each one's `languageName`, `detect` picks the first OS language with a locale (exact tag, then language code).
    - `preferences`: reads and writes the language, theme and output device. `Preferences.none()` never saves, for tests.
-   - `covers`: sets a cover from an image file or a URL (`setCoverFromFile`, `setCoverFromUrl` through `dart:io` `HttpClient`). The format comes from the first bytes (`sniffImageExtension`), never the name or `Content-Type`; covers are capped at `maxCoverBytes` (20 MB) and downloads at `downloadTimeout`. The new cover is written as `covers/<audio stem>.<ext>` and every other image with that stem there is removed. Failures throw `CoverException` with a `CoverProblem`, shown as `CoverError`.
+   - `covers`: sets a cover from a `CoverSource` (`parseCoverSource` reads the dialog's field as a URL, a `file:` URI or an absolute path; `setCover` dispatches to `setCoverFromFile` or `setCoverFromUrl`, the latter through `dart:io` `HttpClient`). The format comes from the first bytes (`sniffImageExtension`), never the name or `Content-Type`; covers are capped at `maxCoverBytes` (20 MB) and downloads at `downloadTimeout`. The new cover is written as `covers/<audio stem>.<ext>` and every other image with that stem there is removed. Failures throw `CoverException` with a `CoverProblem`, shown as `CoverError`.
    - `folders`: resolves the default library folder from the environment and `user-dirs.dirs` (pure `musicDirectory` / `parseMusicDir`, tested without I/O) and opens a folder with `explorer` / `open` / `xdg-open` (`openFolder`, which throws `ProcessException`).
    - `settings`: `SettingsController` holds the language and theme, switches the output device on the engine, and saves all three through `Preferences` on every change; `SettingsPage` is the full-window route that edits them (theme: system / light / dark; audio output, a menu of the connected devices read each time it opens, with its failure shown under it; language; the sounds folder, with an Open folder button whose failure shows under it, since the status bar is hidden behind the page). Both the app root and the page listen to the same controller, so an open page follows its own changes.
    - `app`: wires everything together. `SoundpadApp` owns the `SettingsController` and applies it to `MaterialApp`; `HomePage` holds the library, selection, search, status error and the sync timer.
@@ -99,7 +99,7 @@ windows/ linux/ macos/  # Platform runners (window title and size live here)
    - If the library grows large enough to cause jank, move scanning to an isolate (`Isolate.run`) or a file watcher instead of shortening the interval.
 
 3. **Deferred Mutations**
-   - Widgets never mutate the library or the engine while building. User intent becomes a `PadAction` value (`PlayAction`, `StopAction`, `AskDeleteAction`, `ChooseCoverAction`, `AskCoverUrlAction`) applied by `HomePage._apply` from event callbacks and menu results.
+   - Widgets never mutate the library or the engine while building. User intent becomes a `PadAction` value (`PlayAction`, `StopAction`, `AskDeleteAction`, `AskCoverAction`) applied by `HomePage._apply` from event callbacks and menu results.
    - Pass existing lists to widgets. Never copy whole collections just to satisfy a widget's API.
 
 4. **Resource-Conscious Rebuilds**

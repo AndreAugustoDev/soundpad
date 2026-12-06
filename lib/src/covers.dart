@@ -76,6 +76,55 @@ Uri? parseCoverUrl(String text) {
   return uri;
 }
 
+/// Where a new cover comes from, as typed or picked in the cover dialog.
+sealed class CoverSource {
+  const CoverSource();
+}
+
+/// A cover downloaded from [url].
+final class UrlCoverSource extends CoverSource {
+  /// Creates the source downloading [url].
+  const UrlCoverSource(this.url);
+
+  /// The `http` or `https` address of the image.
+  final Uri url;
+}
+
+/// A cover copied from the image file at [path].
+final class FileCoverSource extends CoverSource {
+  /// Creates the source copying [path].
+  const FileCoverSource(this.path);
+
+  /// Absolute path of the image file.
+  final String path;
+}
+
+/// Reads [text] as a cover source: a web address ([parseCoverUrl]), a `file:` URI, or an absolute file path,
+/// with the quotes Windows' "Copy as path" adds removed. `null` for anything else.
+CoverSource? parseCoverSource(String text) {
+  var trimmed = text.trim();
+  if (trimmed.length >= 2 && trimmed.startsWith('"') && trimmed.endsWith('"')) {
+    trimmed = trimmed.substring(1, trimmed.length - 1).trim();
+  }
+  if (parseCoverUrl(trimmed) case final url?) return UrlCoverSource(url);
+  if (trimmed.startsWith('file:')) {
+    try {
+      return FileCoverSource(Uri.parse(trimmed).toFilePath());
+    } on Object {
+      return null;
+    }
+  }
+  return trimmed.isNotEmpty && p.isAbsolute(trimmed) ? FileCoverSource(p.normalize(trimmed)) : null;
+}
+
+/// Sets the cover of the sound at [audioPath] from [source]; returns the saved cover's path.
+///
+/// Throws a [CoverException].
+Future<String> setCover(String audioPath, CoverSource source) => switch (source) {
+  UrlCoverSource(:final url) => setCoverFromUrl(audioPath, url),
+  FileCoverSource(:final path) => setCoverFromFile(audioPath, path),
+};
+
 /// Sets the image at [imagePath] as the cover of the sound at [audioPath]; returns the saved cover's path.
 ///
 /// Throws a [CoverException].

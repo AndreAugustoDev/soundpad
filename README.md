@@ -5,7 +5,7 @@ A simple soundboard for your desktop (Windows, Linux and macOS). Put your audio 
 ## What it does
 
 - **Your folders become categories.** Each folder inside your sounds folder is a category, and each audio file in it becomes a pad.
-- **Pads can have pictures.** Right-click a pad and choose **Choose image…** or **Image from URL…**, or put an image with the sound's name in the category's `covers` folder, like `memes/airhorn.mp3` and `memes/covers/airhorn.png`. Pads without one get their own color.
+- **Pads can have pictures.** Right-click a pad, choose **Set image…**, and paste an image's web address or click the folder to pick a file. Or put an image with the sound's name in the category's `covers` folder, like `memes/airhorn.mp3` and `memes/covers/airhorn.png`. Pads without one get their own color.
 - **Changes show up on their own.** Add, rename or delete files while the app is open; the pads update in a moment.
 - **Find any sound fast** with search across every category.
 - **See what's playing**, with the elapsed and total time.
@@ -42,7 +42,7 @@ Soundpad/
 | Play a sound     | Click its pad. Clicking another pad switches to it.                          |
 | Stop             | Click the playing pad again, click **Stop**, or press `Esc`.                 |
 | Search           | Press `Ctrl+F` (`⌘F` on macOS) and type. `Esc` clears the search.            |
-| Add a picture    | Right-click its pad and choose **Choose image…** or **Image from URL…**.      |
+| Add a picture    | Right-click its pad, choose **Set image…**, then paste a URL or click the 📁.  |
 | Delete a sound   | Right-click its pad and choose **Delete file…**. You'll be asked to confirm. |
 | Open settings    | Click **Settings** at the bottom of the sidebar, or press `Ctrl+,` (`⌘,`).  |
 | Play into a mic  | Install a virtual cable such as VB-CABLE, pick **CABLE Input** in **Settings → Audio**, and choose **CABLE Output** as the microphone in your call or game. |
