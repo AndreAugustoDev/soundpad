@@ -37,6 +37,17 @@ tasks:
     cmds:
       - flutter build {{.TARGET}} --release --obfuscate --split-debug-info=build/symbols --tree-shake-icons
 
+  icons:
+    desc: Render assets/icon/soundpad.svg, then make the Windows and macOS icons with icons_launcher (needs Inkscape)
+    vars:
+      SVG: assets/icon/soundpad.svg
+    cmds:
+      - inkscape {{.SVG}} --export-type=png --export-filename=assets/icon/soundpad.png -w 1024 -h 1024
+      # macOS follows Apple's icon grid, where the shape fills 824 of the 1024 pixels: widening the 1024-unit page by
+      # 124 units on each side leaves that margin.
+      - inkscape {{.SVG}} --export-type=png --export-area=-124:-124:1148:1148 --export-filename=assets/icon/soundpad_macos.png -w 1024 -h 1024
+      - dart run icons_launcher:create
+
   clean:
     desc: Delete build artifacts, then fetch packages and regenerate the localizations
     cmds:

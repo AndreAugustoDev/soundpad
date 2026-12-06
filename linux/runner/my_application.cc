@@ -39,6 +39,18 @@ static void my_application_activate(GApplication* application) {
 
   gtk_window_set_title(window, "Soundpad");
 
+  // The icon is installed in the bundle's data folder, next to the executable.
+  g_autofree gchar* executable = g_file_read_link("/proc/self/exe", nullptr);
+  if (executable != nullptr) {
+    g_autofree gchar* directory = g_path_get_dirname(executable);
+    g_autofree gchar* icon =
+        g_build_filename(directory, "data", "app_icon.png", nullptr);
+    g_autoptr(GError) error = nullptr;
+    if (!gtk_window_set_icon_from_file(window, icon, &error)) {
+      g_warning("Could not load the window icon %s: %s", icon, error->message);
+    }
+  }
+
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(
       project, self->dart_entrypoint_arguments);

@@ -30,6 +30,7 @@ This document establishes architectural standards, development rules, and operat
 | `logging`            | 1.3     | Structured logging                                      |
 | `path`               | 1.9     | Path manipulation                                       |
 | `flutter_lints`      | 6.0 (dev) | Lint set, extended in `analysis_options.yaml`         |
+| `icons_launcher`     | 3.1 (dev) | Makes the Windows and macOS app icons (`task icons`), configured in `pubspec.yaml` |
 
 ### Version-specific API notes (already verified — follow them)
 
@@ -42,6 +43,7 @@ This document establishes architectural standards, development rules, and operat
   - `Player()` → `open(Media(path))` plays at once; `stop()`; `setVolume(0..100)` (the engine stores `0.0..1.0` and multiplies).
   - State: `player.state.position` / `player.state.duration` (`Duration.zero` while unknown). Completion: `player.stream.completed` emits `true`. Errors: `player.stream.error`.
 - **shared_preferences 2.5**: use `SharedPreferencesWithCache.create(cacheOptions: SharedPreferencesWithCacheOptions(allowList: {..}))`, not the legacy `SharedPreferences.getInstance()`.
+- **App icon**: `assets/icon/soundpad.svg` is the source. `task icons` renders it to `assets/icon/soundpad.png` and `soundpad_macos.png` (Apple's grid: the shape fills 824 of 1024 pixels), then `icons_launcher` makes `windows/runner/resources/app_icon.ico` and the macOS `AppIcon.appiconset` from them. Linux has no generated icon: `linux/CMakeLists.txt` installs `soundpad.png` in the bundle's `data/` and `my_application.cc` sets it as the window icon (`icons_launcher`'s Linux target is for Snap, which is not used). Never edit the generated files by hand.
 - **Window**: title, initial size (960×640) and minimum size (600×400) are set in the platform runners (`windows/runner/main.cpp` + `WM_GETMINMAXINFO` in `win32_window.cpp`, `linux/runner/my_application.cc`, `macos/Runner/MainFlutterWindow.swift`). No window plugin is used.
 
 ---
@@ -50,6 +52,7 @@ This document establishes architectural standards, development rules, and operat
 
 ```sh
 assets/fonts/      # Inter Regular and SemiBold (SIL OFL 1.1), registered as the Inter family in pubspec.yaml
+assets/icon/       # soundpad.svg: the app icon source, rendered by `task icons` to the PNGs next to it
 l10n.yaml          # gen-l10n settings: locales/*.arb → lib/l10n/ (generated, ignored by git)
 locales/           # app_<lang>.arb per language; app_en.arb is the template and fallback
 lib/
@@ -139,7 +142,7 @@ windows/ linux/ macos/  # Platform runners (window title and size live here)
 
 - **Windows** builds need Visual Studio 2022 or newer with the "Desktop development with C++" workload. **Linux** builds need GTK 3 development files and `libmpv-dev` (runtime: `libmpv2`). **macOS** builds need Xcode.
 - The first build downloads libmpv for media_kit (Windows, macOS).
-- `Taskfile.yml` holds command shortcuts ([Task](https://taskfile.dev)): `task dev [TARGET=..]` (`flutter run` with hot reload), `task check` (format, analyze, test), `task release [TARGET=windows|linux|macos]` (optimized, obfuscated release with its symbols in `build/symbols`) and `task clean`. Keep it in sync when these commands change. Task runs commands through its built-in `sh` interpreter on every system, so write them in POSIX shell syntax.
+- `Taskfile.yml` holds command shortcuts ([Task](https://taskfile.dev)): `task dev [TARGET=..]` (`flutter run` with hot reload), `task check` (format, analyze, test), `task release [TARGET=windows|linux|macos]` (optimized, obfuscated release with its symbols in `build/symbols`), `task icons` (renders `assets/icon/soundpad.svg` and runs `icons_launcher`; needs Inkscape) and `task clean`. Keep it in sync when these commands change. Task runs commands through its built-in `sh` interpreter on every system, so write them in POSIX shell syntax.
 - `lib/l10n/` is generated from `locales/` by `flutter pub get` (`generate: true`) and is not committed. Run `flutter gen-l10n` after editing an ARB file if the IDE does not.
 - `sounds/` holds local, third-party audio. Do not add new media to version control without the maintainer's approval.
 

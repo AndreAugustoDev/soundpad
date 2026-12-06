@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Soundpad app icon: a 2x2 grid of pads, one playing, in the colors of the dark theme (lib/src/theme.dart). -->
+  <!-- Regenerate the platform icons with `task icons` after editing. -->
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2A2D33"/>
+      <stop offset="1" stop-color="#141518"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4FDB9C"/>
+      <stop offset="1" stop-color="#2FBE7E"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="224" fill="url(#background)"/>
+  <rect x="168" y="168" width="320" height="320" rx="64" fill="url(#accent)"/>
+  <rect x="536" y="168" width="320" height="320" rx="64" fill="#3A3E46"/>
+  <rect x="168" y="536" width="320" height="320" rx="64" fill="#3A3E46"/>
+  <rect x="536" y="536" width="320" height="320" rx="64" fill="#3A3E46"/>
+  <path d="M224.0,328.0 L227.2,323.1 L230.5,318.3 L233.8,313.5 L237.0,308.9 L240.2,304.5 L243.5,300.3 L246.8,296.3 L250.0,292.7 L253.2,289.4 L256.5,286.5 L259.8,284.0 L263.0,281.9 L266.2,280.2 L269.5,279.0 L272.8,278.3 L276.0,278.1 L279.2,278.3 L282.5,279.0 L285.8,280.2 L289.0,281.9 L292.2,284.0 L295.5,286.5 L298.8,289.4 L302.0,292.7 L305.2,296.3 L308.5,300.3 L311.8,304.5 L315.0,308.9 L318.2,313.5 L321.5,318.3 L324.8,323.1 L328.0,328.0 L331.2,332.9 L334.5,337.7 L337.8,342.5 L341.0,347.1 L344.2,351.5 L347.5,355.7 L350.8,359.7 L354.0,363.3 L357.2,366.6 L360.5,369.5 L363.8,372.0 L367.0,374.1 L370.2,375.8 L373.5,377.0 L376.8,377.7 L380.0,377.9 L383.2,377.7 L386.5,377.0 L389.8,375.8 L393.0,374.1 L396.2,372.0 L399.5,369.5 L402.8,366.6 L406.0,363.3 L409.2,359.7 L412.5,355.7 L415.8,351.5 L419.0,347.1 L422.2,342.5 L425.5,337.7 L428.8,332.9 L432.0,328.0" fill="none" stroke="#0B2E1F" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

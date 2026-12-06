@@ -20,6 +20,20 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  icons_launcher: ^3.1.0
+
+# App icons, made by `dart run icons_launcher:create`. `task icons` first renders these PNGs from
+# assets/icon/soundpad.svg, the source of the design. Linux is left out: its generator targets Snap, and the
+# runner installs assets/icon/soundpad.png as the window icon instead.
+icons_launcher:
+  platforms:
+    windows:
+      enable: true
+      image_path: assets/icon/soundpad.png
+    macos:
+      enable: true
+      # Apple's icon grid: the shape fills 824 of the 1024 pixels.
+      image_path: assets/icon/soundpad_macos.png
 
 flutter:
   uses-material-design: true
