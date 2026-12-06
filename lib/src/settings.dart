@@ -6,12 +6,16 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
+import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_localizations.dart';
+import 'folders.dart' as folders;
 import 'i18n.dart' as i18n;
 import 'preferences.dart';
 import 'theme.dart';
+
+final Logger _log = Logger('settings');
 
 /// Width the settings content is centered in.
 const double _contentWidth = 560;
@@ -69,13 +73,21 @@ class SettingsController extends ChangeNotifier {
 /// Full-window page with the language, the theme and where the sounds come from. `Esc` closes it.
 class SettingsPage extends StatelessWidget {
   /// Creates the page editing [settings], showing [soundsDir] as the library folder.
-  const SettingsPage({super.key, required this.settings, required this.soundsDir});
+  const SettingsPage({
+    super.key,
+    required this.settings,
+    required this.soundsDir,
+    this.openFolder = folders.openFolder,
+  });
 
   /// Language and theme being edited.
   final SettingsController settings;
 
   /// Absolute path of the sounds library.
   final Directory soundsDir;
+
+  /// Shows a folder in the system file manager; [folders.openFolder] unless replaced, as in tests.
+  final Future<void> Function(String path) openFolder;
 
   @override
   Widget build(BuildContext context) {
@@ -132,17 +144,7 @@ class SettingsPage extends StatelessWidget {
                     children: [
                       _Field(
                         label: l10n.settingsSoundsFolder,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            SelectableText(soundsDir.path, style: TextStyle(fontSize: 13, color: palette.text)),
-                            const SizedBox(height: 4),
-                            Text(
-                              l10n.settingsSoundsFolderHint,
-                              style: TextStyle(fontSize: 12, color: palette.textMuted),
-                            ),
-                          ],
-                        ),
+                        child: _SoundsFolder(path: soundsDir.path, openFolder: openFolder),
                       ),
                     ],
                   ),
@@ -152,6 +154,65 @@ class SettingsPage extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The library path, a hint about its layout and a button that opens it in the file manager.
+///
+/// A failure to open it is logged and shown under the button, since the main window's status bar is hidden
+/// behind this page.
+class _SoundsFolder extends StatefulWidget {
+  const _SoundsFolder({required this.path, required this.openFolder});
+
+  final String path;
+  final Future<void> Function(String path) openFolder;
+
+  @override
+  State<_SoundsFolder> createState() => _SoundsFolderState();
+}
+
+class _SoundsFolderState extends State<_SoundsFolder> {
+  /// Why the last attempt to open the folder failed, from the operating system; unformatted, so the message
+  /// follows language changes.
+  String? _error;
+
+  Future<void> _open() async {
+    setState(() => _error = null);
+    try {
+      await widget.openFolder(widget.path);
+    } on Object catch (err, stack) {
+      _log.warning('Failed to open ${widget.path} in the file manager', err, stack);
+      if (mounted) setState(() => _error = err is ProcessException ? err.message : '$err');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Palette.of(context);
+    final l10n = AppLocalizations.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SelectableText(widget.path, style: TextStyle(fontSize: 13, color: palette.text)),
+        const SizedBox(height: 4),
+        Text(l10n.settingsSoundsFolderHint, style: TextStyle(fontSize: 12, color: palette.textMuted)),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          onPressed: () => unawaited(_open()),
+          icon: const Icon(Icons.folder_open_outlined, size: 16),
+          label: Text(l10n.settingsOpenFolder),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: palette.text,
+            side: BorderSide(color: palette.border),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius)),
+          ),
+        ),
+        if (_error case final error?) ...[
+          const SizedBox(height: 6),
+          Text(l10n.errorsOpenFolderFailed(error), style: TextStyle(fontSize: 12, color: palette.danger)),
+        ],
+      ],
     );
   }
 }

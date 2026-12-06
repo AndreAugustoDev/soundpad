@@ -4,23 +4,23 @@ A simple soundboard for your desktop (Windows, Linux and macOS). Put your audio 
 
 ## What it does
 
-- **Your folders become categories.** Each folder inside `sounds/` is a category, and each audio file in it becomes a pad.
+- **Your folders become categories.** Each folder inside your sounds folder is a category, and each audio file in it becomes a pad.
 - **Pads can have pictures.** Put an image next to a sound with the same name, like `airhorn.mp3` and `airhorn.png`, and it becomes the pad's cover. Pads without one get their own color.
 - **Changes show up on their own.** Add, rename or delete files while the app is open; the pads update in a moment.
 - **Find any sound fast** with search across every category.
 - **See what's playing**, with the elapsed and total time.
 - **Volume and mute** controls. Unmuting brings back your previous volume.
-- **Light and dark themes.** Soundpad remembers your choice.
-- **English and Portuguese.** Soundpad starts in your system's language and can be switched from the 🌐 menu at the bottom of the sidebar. The language you pick is kept for next time.
+- **Light and dark themes**, or follow your system's. Soundpad remembers your choice.
+- **English and Portuguese.** Soundpad starts in your system's language and can be switched in **Settings**. The language you pick is kept for next time.
 
 ## Getting started
 
 Soundpad has no ready-made download yet, so it has to be built from source. See [Building and contributing](CONTRIBUTING.md).
 
-The first time it opens, Soundpad creates an empty `sounds` folder next to where it was started. Fill it like this:
+The first time it opens, Soundpad creates an empty `Soundpad` folder inside your **Music** folder (on Linux, the music folder set in `~/.config/user-dirs.dirs`, or `$XDG_MUSIC_DIR`). Open it from **Settings → Open folder** and fill it like this:
 
 ```text
-sounds/
+Soundpad/
 ├── memes/
 │   ├── airhorn.mp3
 │   ├── airhorn.png
@@ -29,7 +29,7 @@ sounds/
     └── intro.flac
 ```
 
-- Sounds go **inside a category folder**. Files placed directly in `sounds/`, or in folders inside a category, are not shown.
+- Sounds go **inside a category folder**. Files placed directly in `Soundpad/`, or in folders inside a category, are not shown.
 - Supported sounds: **MP3, WAV, OGG, FLAC**.
 - Supported pictures: **PNG, JPG, JPEG, WEBP**.
 
@@ -41,7 +41,8 @@ sounds/
 | Stop             | Click the playing pad again, click **Stop**, or press `Esc`.                 |
 | Search           | Press `Ctrl+F` (`⌘F` on macOS) and type. `Esc` clears the search.            |
 | Delete a sound   | Right-click its pad and choose **Delete file…**. You'll be asked to confirm. |
-| Change the theme | Click ☀ / 🌙 at the bottom of the sidebar.                                    |
+| Open settings    | Click **Settings** at the bottom of the sidebar, or press `Ctrl+,` (`⌘,`).  |
+| Change the theme | In **Settings**, pick System, Light or Dark.                                 |
 | Mute             | Click 🔊 / 🔇 next to the volume slider.                                       |
 
 > [!CAUTION]

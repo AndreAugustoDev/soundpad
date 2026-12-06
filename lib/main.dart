@@ -2,14 +2,13 @@
 library;
 
 import 'dart:developer' as developer;
-import 'dart:io';
 
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:path/path.dart' as p;
 
 import 'src/app.dart';
 import 'src/audio.dart';
+import 'src/folders.dart';
 import 'src/preferences.dart';
 
 Future<void> main() async {
@@ -29,8 +28,7 @@ Future<void> main() async {
   final audio = await AudioEngine.start();
   final preferences = await Preferences.load();
 
-  // `sounds/` is resolved against the working directory once; absolute paths keep image and audio paths valid.
-  final soundsDir = Directory(p.normalize(p.absolute('sounds')));
+  final soundsDir = await defaultSoundsDir();
 
   runApp(SoundpadApp(preferences: preferences, soundsDir: soundsDir, audio: audio));
 }

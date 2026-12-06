@@ -37,6 +37,8 @@
   "@settingsLibrary": { "description": "Caption of the section about the sounds folder." },
   "settingsSoundsFolder": "Sounds folder",
   "@settingsSoundsFolder": { "description": "Label of the sounds folder path." },
+  "settingsOpenFolder": "Open folder",
+  "@settingsOpenFolder": { "description": "Button that shows the sounds folder in the system file manager." },
   "settingsSoundsFolderHint": "Each subfolder is a category, and every audio file inside it becomes a pad.",
   "@settingsSoundsFolderHint": { "description": "Explanation under the sounds folder path." },
 
@@ -97,6 +99,11 @@
   "@errorsCreateFolderFailed": {
     "description": "The sounds folder could not be created.",
     "placeholders": { "path": { "type": "String" }, "error": { "type": "String" } }
+  },
+  "errorsOpenFolderFailed": "Could not open the folder: {error}",
+  "@errorsOpenFolderFailed": {
+    "description": "The file manager could not be started to show the sounds folder.",
+    "placeholders": { "error": { "type": "String" } }
   },
   "errorsDeleteFailed": "Could not delete {path}: {error}",
   "@errorsDeleteFailed": {

@@ -20,6 +20,7 @@
   "settingsLanguage": "Idioma",
   "settingsLibrary": "Biblioteca",
   "settingsSoundsFolder": "Pasta de sons",
+  "settingsOpenFolder": "Abrir pasta",
   "settingsSoundsFolderHint": "Cada subpasta é uma categoria, e cada arquivo de áudio dentro dela vira um pad.",
 
   "gridSearchResults": "Resultados da busca",
@@ -47,5 +48,6 @@
 
   "errorsDismiss": "Fechar",
   "errorsCreateFolderFailed": "Não foi possível criar {path}: {error}",
+  "errorsOpenFolderFailed": "Não foi possível abrir a pasta: {error}",
   "errorsDeleteFailed": "Não foi possível excluir {path}: {error}"
 }

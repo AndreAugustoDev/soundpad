@@ -91,4 +91,42 @@ void main() {
     expect(find.byType(SettingsPage), findsNothing);
     expect(find.text('open'), findsOneWidget);
   });
+
+  testWidgets('Open folder opens the library and shows why it failed', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(960, 640));
+    final folder = Directory('sounds');
+    final opened = <String>[];
+    var fail = false;
+    Future<void> openFolder(String path) async {
+      opened.add(path);
+      if (fail) throw const ProcessException('explorer', [], 'not found');
+    }
+
+    await tester.pumpWidget(
+      MaterialApp(
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        theme: buildTheme(Brightness.dark),
+        home: SettingsPage(
+          settings: SettingsController(
+            preferences: Preferences.none(),
+            locale: const Locale('en'),
+            themeMode: ThemeMode.dark,
+          ),
+          soundsDir: folder,
+          openFolder: openFolder,
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open folder'));
+    await tester.pump();
+    expect(opened, [folder.path]);
+    expect(find.textContaining('Could not open'), findsNothing);
+
+    fail = true;
+    await tester.tap(find.text('Open folder'));
+    await tester.pump();
+    expect(find.text('Could not open the folder: not found'), findsOneWidget);
+  });
 }

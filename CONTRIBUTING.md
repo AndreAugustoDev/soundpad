@@ -37,7 +37,7 @@ flutter run -d windows         # or -d linux, -d macos
 flutter build windows          # release build
 ```
 
-The release build goes to `build/windows/x64/runner/Release/` (`build/linux/x64/release/bundle/` on Linux, `build/macos/Build/Products/Release/` on macOS); ship the whole folder. The app looks for the `sounds/` folder in the **current working directory** and creates it if it is missing, so start it from the folder that should hold the library.
+The release build goes to `build/windows/x64/runner/Release/` (`build/linux/x64/release/bundle/` on Linux, `build/macos/Build/Products/Release/` on macOS); ship the whole folder. The app keeps its library in a `Soundpad` folder inside the XDG music directory on every system (`$XDG_MUSIC_DIR`, then `user-dirs.dirs`, then `~/Music`) and creates it if it is missing, wherever it is started from.
 
 ## Logs
 

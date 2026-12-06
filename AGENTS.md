@@ -6,11 +6,11 @@ This document establishes architectural standards, development rules, and operat
 
 ## 1. Project Overview
 
-- Every subfolder of `sounds/` becomes a **category** in the left sidebar; every supported audio file inside it becomes a **square pad**.
+- Every subfolder of the sounds library becomes a **category** in the left sidebar; every supported audio file inside it becomes a **square pad**.
 - An image sharing the audio file's stem (case-insensitive) becomes the pad cover, e.g. `SOUND.mp3` + `SOUND.png`.
 - Supported audio: `mp3`, `wav`, `ogg`, `flac`. Supported covers: `png`, `jpg`, `jpeg`, `webp`.
 - The library is re-synchronized with disk every 500 ms, so files added, renamed or deleted externally show up without a restart.
-- `sounds/` is resolved relative to the working directory and made absolute once at startup (`p.absolute`). Run the app from the repository root.
+- The library is a `Soundpad` folder inside the **XDG music directory, on every system** (`folders.defaultSoundsDir`): `$XDG_MUSIC_DIR`, else the `XDG_MUSIC_DIR` entry of `$XDG_CONFIG_HOME/user-dirs.dirs` (default `~/.config`), else `Music` in the home folder (`$HOME`, or `%USERPROFILE%` on Windows). It is resolved once at startup and created if missing. The settings page shows it and opens it in the file manager.
 - Targets: Windows, Linux and macOS desktop. There is no web or mobile target (the app needs `dart:io`).
 
 ---
@@ -60,6 +60,7 @@ lib/
 └── src/
     ├── app.dart         # SoundpadApp (applies the settings) and HomePage: sync, PadActions, shortcuts, dialog
     ├── audio.dart       # AudioEngine: SoLoud output, one track at a time, volume/mute, position ticks
+    ├── folders.dart     # Default sounds folder (XDG music directory) and opening a folder in the file manager
     ├── i18n.dart        # Shipped locales, native names, OS language matching
     ├── model.dart       # Pure data: SoundItem, CategoryTab (value equality)
     ├── pad.dart         # Custom-painted widgets: SoundPad, Marquee, CategoryRow
@@ -78,13 +79,14 @@ windows/ linux/ macos/  # Platform runners (window title and size live here)
 1. **Separation of Concerns**
    - `model`: pure domain data. Must not import Flutter, audio or I/O packages.
    - `audio`: owns the SoLoud output and plays one track at a time. Exposes `play`, `stop`, `setVolume`, `setMuted`, `currentPath`, `isPlaying`, `volume`, `isMuted` and `progress`. Mute is separate from volume, so unmuting restores the previous level. `AudioEngine.disabled()` builds an engine without output for tests. The engine is created in `main` by `AudioEngine.start()` and passed to `SoundpadApp`.
-   - `scanner`: all filesystem reads, asynchronous. `scanLibrary` returns the categories, or `null` when `sounds/` cannot be read (the app then keeps its current library). The app replaces its library only when `sameLibrary` says it differs.
+   - `scanner`: all filesystem reads, asynchronous. `scanLibrary` returns the categories, or `null` when the library folder cannot be read (the app then keeps its current library). The app replaces its library only when `sameLibrary` says it differs.
    - `ui`: stateless layout math and painting helpers (`calculateComfortableSide`, `fitSquareToWidth`, `formatDuration`, `formatPosition`, `progressFraction`, `padColors`, `paintWave` / `paintPlayIcon` / `paintStopIcon`, `WaveIcon`, constants such as `padSpacing`).
    - `pad` / `panels`: widgets that render the state they are given and report intent through callbacks. They never touch the engine or the disk themselves (except `VolumeControls`, which calls `setVolume` / `setMuted`).
    - `theme`: the `Palette` of each theme (`Palette.dark`, `Palette.light`), `radius` / `radiusCard`, `semibold(size)` and `buildTheme(brightness)`. Read colors with `Palette.of(context)`.
    - `i18n`: language selection only. `availableLocales()` lists the shipped locales (fallback first), `nativeName` reads each one's `languageName`, `detect` picks the first OS language with a locale (exact tag, then language code).
    - `preferences`: reads and writes the language and theme. `Preferences.none()` never saves, for tests.
-   - `settings`: `SettingsController` holds the language and theme and saves them through `Preferences` on every change; `SettingsPage` is the full-window route that edits them (theme: system / light / dark; language; the sounds folder, read-only). Both the app root and the page listen to the same controller, so an open page follows its own changes.
+   - `folders`: resolves the default library folder from the environment and `user-dirs.dirs` (pure `musicDirectory` / `parseMusicDir`, tested without I/O) and opens a folder with `explorer` / `open` / `xdg-open` (`openFolder`, which throws `ProcessException`).
+   - `settings`: `SettingsController` holds the language and theme and saves them through `Preferences` on every change; `SettingsPage` is the full-window route that edits them (theme: system / light / dark; language; the sounds folder, with an Open folder button whose failure shows under it, since the status bar is hidden behind the page). Both the app root and the page listen to the same controller, so an open page follows its own changes.
    - `app`: wires everything together. `SoundpadApp` owns the `SettingsController` and applies it to `MaterialApp`; `HomePage` holds the library, selection, search, status error and the sync timer.
 
 2. **UI Isolate**
