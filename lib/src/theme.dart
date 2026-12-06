@@ -17,9 +17,43 @@ const double radiusCard = 12;
 /// Font family of every text: Inter Regular, with Inter SemiBold at [FontWeight.w600].
 const String fontFamily = 'Inter';
 
+/// The weights that have an Inter file in `pubspec.yaml`. Text in any other weight would be simulated by the
+/// engine, so styles only use these.
+const List<FontWeight> shippedWeights = [FontWeight.w400, FontWeight.w600];
+
 /// A [TextStyle] in Inter SemiBold, for titles and emphasis.
 TextStyle semibold(double size, {Color? color}) =>
     TextStyle(fontFamily: fontFamily, fontSize: size, fontWeight: FontWeight.w600, color: color);
+
+/// [style] with an explicit, shipped weight. Its own weight, or else [geometry]'s, is kept when shipped; otherwise
+/// Medium (the weight Material gives labels and small titles) and heavier become SemiBold, lighter ones Regular.
+TextStyle? _withShippedWeight(TextStyle? style, TextStyle? geometry) {
+  final weight = style?.fontWeight ?? geometry?.fontWeight ?? FontWeight.w400;
+  if (shippedWeights.contains(weight)) return style?.copyWith(fontWeight: weight);
+  return style?.copyWith(fontWeight: weight.value >= FontWeight.w500.value ? FontWeight.w600 : FontWeight.w400);
+}
+
+/// [theme] with every style in a [shippedWeights] weight.
+///
+/// In Material 3 the weights live in the typography's geometry, which [Theme.of] merges under the text theme, so
+/// they are read from [geometry] and written into [theme] explicitly.
+TextTheme _withShippedWeights(TextTheme theme, TextTheme geometry) => theme.copyWith(
+  displayLarge: _withShippedWeight(theme.displayLarge, geometry.displayLarge),
+  displayMedium: _withShippedWeight(theme.displayMedium, geometry.displayMedium),
+  displaySmall: _withShippedWeight(theme.displaySmall, geometry.displaySmall),
+  headlineLarge: _withShippedWeight(theme.headlineLarge, geometry.headlineLarge),
+  headlineMedium: _withShippedWeight(theme.headlineMedium, geometry.headlineMedium),
+  headlineSmall: _withShippedWeight(theme.headlineSmall, geometry.headlineSmall),
+  titleLarge: _withShippedWeight(theme.titleLarge, geometry.titleLarge),
+  titleMedium: _withShippedWeight(theme.titleMedium, geometry.titleMedium),
+  titleSmall: _withShippedWeight(theme.titleSmall, geometry.titleSmall),
+  bodyLarge: _withShippedWeight(theme.bodyLarge, geometry.bodyLarge),
+  bodyMedium: _withShippedWeight(theme.bodyMedium, geometry.bodyMedium),
+  bodySmall: _withShippedWeight(theme.bodySmall, geometry.bodySmall),
+  labelLarge: _withShippedWeight(theme.labelLarge, geometry.labelLarge),
+  labelMedium: _withShippedWeight(theme.labelMedium, geometry.labelMedium),
+  labelSmall: _withShippedWeight(theme.labelSmall, geometry.labelSmall),
+);
 
 /// Colors of one theme.
 @immutable
@@ -196,7 +230,10 @@ ThemeData buildTheme(Brightness brightness) {
     extensions: [p],
   );
   return base.copyWith(
-    textTheme: base.textTheme.apply(bodyColor: p.text, displayColor: p.text),
+    textTheme: _withShippedWeights(
+      base.textTheme.apply(bodyColor: p.text, displayColor: p.text),
+      base.typography.englishLike,
+    ),
     dividerTheme: DividerThemeData(color: p.border, thickness: 1, space: 1),
     tooltipTheme: TooltipThemeData(
       waitDuration: const Duration(milliseconds: 500),
@@ -213,7 +250,8 @@ ThemeData buildTheme(Brightness brightness) {
       shape: shapeSmall.copyWith(side: BorderSide(color: p.border)),
       elevation: 6,
       shadowColor: Colors.black.withValues(alpha: p.shadowAlpha),
-      textStyle: TextStyle(fontFamily: fontFamily, fontSize: 14, color: p.text),
+      // Material 3 menu items read labelTextStyle (textStyle is the Material 2 one); keep them in Regular.
+      labelTextStyle: WidgetStatePropertyAll(TextStyle(fontFamily: fontFamily, fontSize: 14, color: p.text)),
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: p.panel,

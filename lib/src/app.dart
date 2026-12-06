@@ -486,10 +486,7 @@ class _HomePageState extends State<HomePage> {
           title: l10n.emptyNoCategoriesTitle,
           body: l10n.emptyNoCategoriesBody,
           details: [
-            SelectableText(
-              widget.soundsDir.path,
-              style: TextStyle(fontFamily: 'monospace', fontSize: 13, color: palette.text),
-            ),
+            SelectableText(widget.soundsDir.path, style: TextStyle(fontSize: 13, color: palette.text)),
             Text(l10n.emptyCoverTip, style: TextStyle(fontSize: 13, color: palette.textMuted)),
           ],
         ),
