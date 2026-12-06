@@ -128,7 +128,7 @@
   "@coverCancel": { "description": "Button that closes the cover dialog without changes." },
 
   "emptyNoCategoriesTitle": "No categories yet",
-  "@emptyNoCategoriesTitle": { "description": "Shown when sounds/ has no subfolders." },
+  "@emptyNoCategoriesTitle": { "description": "Shown when the sounds folder has no subfolders." },
   "emptyNoCategoriesBody": "Create subfolders with audio files (mp3, wav, ogg, flac) inside:",
   "@emptyNoCategoriesBody": { "description": "Followed by the path of the sounds folder." },
   "emptyCoverTip": "Put an image with the same name in a covers folder inside the category, or right-click a pad, to give it a cover.",

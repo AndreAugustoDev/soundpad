@@ -78,31 +78,37 @@ AppLocalizations.of(context).deleteBody(name)
 - **Add a text**: add the message and its `@` entry to `app_en.arb`, and the message to every other locale.
 - **Add a language**: copy `app_en.arb` to `app_<language code>.arb` (e.g. `app_es.arb`), set `@@locale` and `languageName` (the language's own name), and translate the messages. It shows up in the language menu and is picked automatically when the system uses that language.
 
-Then run the app, pick the language from the menu at the bottom of the sidebar and check that the text fits.
+Then run the app, pick the language in the settings page (the button at the bottom of the sidebar, or `Ctrl+,`) and check that the text fits.
 
 ## Project layout
 
 ```text
 assets/fonts/       # Inter font (SIL Open Font License 1.1)
+assets/icon/        # App icon source (soundpad.svg) and the PNGs rendered from it
 locales/            # ARB translations, one file per language
 lib/
-├── main.dart       # Bootstrap, logging, media backend
+├── main.dart       # Bootstrap: logging, audio output, preferences, sounds folder, shortcuts
 └── src/
-    ├── app.dart         # App root, main page, shortcuts, delete dialog
-    ├── audio.dart       # Playback, volume, mute, position
+    ├── app.dart         # App root, main page, in-app shortcuts, pad menu and dialogs
+    ├── audio.dart       # Playback, volume, mute, position, output device
+    ├── covers.dart      # Setting a pad's image from a file or URL
+    ├── folders.dart     # Default sounds folder, opening it in the file manager
+    ├── hotkeys.dart     # System-wide shortcuts and shortcuts.yml
     ├── i18n.dart        # Available languages and system language detection
     ├── model.dart       # SoundItem, CategoryTab
     ├── pad.dart         # Pad, marquee title, category row
     ├── panels.dart      # Sidebar, search, volume, bottom bars
-    ├── preferences.dart # Saved language and theme
+    ├── preferences.dart # Saved language, theme and output device
+    ├── rename.dart      # Renaming a sound and its covers
     ├── scanner.dart     # Disk scan and cover pairing
+    ├── settings.dart    # Settings page and its controller
     ├── theme.dart       # Colors, corners, fonts
     └── ui.dart          # Grid layout, formatting, drawn icons
 test/               # Unit and widget tests
 windows/ linux/ macos/   # Platform runners (window title and size)
 ```
 
-Architecture, verified API notes for Flutter 3.50 and flutter_soloud 5.5, and code rules are in [AGENTS.md](AGENTS.md).
+Architecture, verified API notes for Flutter 3.50 and the packages in use (flutter_soloud, nativeapi and others), and code rules are in [AGENTS.md](AGENTS.md).
 
 ## Commits
 

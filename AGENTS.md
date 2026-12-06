@@ -69,7 +69,7 @@ locales/           # app_<lang>.arb per language; app_en.arb is the template and
 lib/
 ├── main.dart      # Bootstrap: logging, audio output, saved preferences, sounds folder, runApp
 └── src/
-    ├── app.dart         # SoundpadApp (applies the settings) and HomePage: sync, PadActions, shortcuts, dialog
+    ├── app.dart         # SoundpadApp (applies the settings) and HomePage: sync, PadActions, in-app shortcuts, pad menu and dialogs
     ├── audio.dart       # AudioEngine: SoLoud output, one track at a time, volume/mute, position ticks
     ├── covers.dart      # Setting a cover from a file or URL: format sniffing, size limit, replacing old covers
     ├── folders.dart     # Default sounds folder (XDG music directory) and opening a folder in the file manager
