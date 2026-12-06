@@ -67,6 +67,20 @@
   "playbackUnknownSound": "Unknown",
   "@playbackUnknownSound": { "description": "Name shown when the playing file is no longer in the library." },
 
+  "renameMenu": "Rename",
+  "@renameMenu": { "description": "Tooltip of the pencil next to the sound's name in its context menu." },
+  "renameTitle": "Rename sound",
+  "@renameTitle": { "description": "Title of the rename dialog." },
+  "renameInvalid": "This name can't be used. Avoid {characters} and a dot or space at the end.",
+  "@renameInvalid": {
+    "description": "Shown under the rename field when the name is not valid; characters lists the forbidden ones.",
+    "placeholders": { "characters": { "type": "String" } }
+  },
+  "renameConfirm": "Rename",
+  "@renameConfirm": { "description": "Button that renames the sound." },
+  "renameCancel": "Cancel",
+  "@renameCancel": { "description": "Button that closes the rename dialog without changes." },
+
   "deleteMenu": "Delete file…",
   "@deleteMenu": { "description": "Context menu entry that asks to delete a pad's file." },
   "deleteTitle": "Delete file?",
@@ -142,6 +156,16 @@
   "@errorsFilePickerFailed": {
     "description": "The system file picker failed to open.",
     "placeholders": { "error": { "type": "String" } }
+  },
+  "errorsRenameExists": "There is already a sound named {name} in this category.",
+  "@errorsRenameExists": {
+    "description": "The new name is taken by another file in the category.",
+    "placeholders": { "name": { "type": "String" } }
+  },
+  "errorsRenameFailed": "Could not rename {name}: {error}",
+  "@errorsRenameFailed": {
+    "description": "The sound or its cover could not be renamed.",
+    "placeholders": { "name": { "type": "String" }, "error": { "type": "String" } }
   },
   "errorsCoverNotImage": "{name}: the image is not PNG, JPEG or WebP.",
   "@errorsCoverNotImage": { "description": "The chosen file or downloaded data is not a supported image.", "placeholders": { "name": { "type": "String" } }},

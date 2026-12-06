@@ -70,6 +70,7 @@ lib/
     ├── pad.dart         # Custom-painted widgets: SoundPad, Marquee, CategoryRow
     ├── panels.dart      # Sidebar, SearchBox, VolumeControls, GridHeading, EmptyState, StatusBar, NowPlayingBar
     ├── preferences.dart # Saved language, theme and output device
+    ├── rename.dart      # Renaming a sound: name rules, moving the audio file and its covers
     ├── scanner.dart     # Async disk scan: category discovery, audio/cover pairing
     ├── settings.dart    # SettingsController (language, theme, output device, saved on change) and SettingsPage
     ├── theme.dart       # Palette (dark/light), radii, semibold(), buildTheme()
@@ -91,6 +92,7 @@ windows/ linux/ macos/  # Platform runners (window title and size live here)
    - `preferences`: reads and writes the language, theme and output device. `Preferences.none()` never saves, for tests.
    - `covers`: sets a cover from a `CoverSource` (`parseCoverSource` reads the dialog's field as a URL, a `file:` URI or an absolute path; `setCover` dispatches to `setCoverFromFile` or `setCoverFromUrl`, the latter through `dart:io` `HttpClient`). The format comes from the first bytes (`sniffImageExtension`), never the name or `Content-Type`; covers are capped at `maxCoverBytes` (20 MB) and downloads at `downloadTimeout`. The new cover is written as `covers/<audio stem>.<ext>` and every other image with that stem there is removed. Failures throw `CoverException` with a `CoverProblem`, shown as `CoverError`.
    - `folders`: resolves the default library folder from the environment and `user-dirs.dirs` (pure `musicDirectory` / `parseMusicDir`, tested without I/O) and opens a folder with `explorer` / `open` / `xdg-open` (`openFolder`, which throws `ProcessException`).
+   - `rename`: `isValidSoundName` applies Windows' rules on every system (no `\ / : * ? " < > |`, control characters, trailing dot or space, or reserved names such as `CON`). `renameSound` keeps the extension, allows a change of case only, refuses a name another file has (`RenameProblem.exists`) and renames the sound's covers too, replacing an orphan cover that already had the new name. Failures throw `RenameException`, shown as `RenameError`.
    - `settings`: `SettingsController` holds the language and theme, switches the output device on the engine, and saves all three through `Preferences` on every change; `SettingsPage` is the full-window route that edits them (theme: system / light / dark; audio output, a menu of the connected devices read each time it opens, with its failure shown under it; language; the sounds folder, with an Open folder button whose failure shows under it, since the status bar is hidden behind the page). Both the app root and the page listen to the same controller, so an open page follows its own changes.
    - `app`: wires everything together. `SoundpadApp` owns the `SettingsController` and applies it to `MaterialApp`; `HomePage` holds the library, selection, search, status error and the sync timer.
 
@@ -99,7 +101,7 @@ windows/ linux/ macos/  # Platform runners (window title and size live here)
    - If the library grows large enough to cause jank, move scanning to an isolate (`Isolate.run`) or a file watcher instead of shortening the interval.
 
 3. **Deferred Mutations**
-   - Widgets never mutate the library or the engine while building. User intent becomes a `PadAction` value (`PlayAction`, `StopAction`, `AskDeleteAction`, `AskCoverAction`) applied by `HomePage._apply` from event callbacks and menu results.
+   - Widgets never mutate the library or the engine while building. User intent becomes a `PadAction` value (`PlayAction`, `StopAction`, `AskDeleteAction`, `AskCoverAction`, `AskRenameAction`) applied by `HomePage._apply` from event callbacks and menu results.
    - Pass existing lists to widgets. Never copy whole collections just to satisfy a widget's API.
 
 4. **Resource-Conscious Rebuilds**
@@ -134,7 +136,7 @@ windows/ linux/ macos/  # Platform runners (window title and size live here)
 - **Destructive actions require confirmation**: deleting a file goes through `AskDeleteAction` and the confirmation dialog. Never delete straight from a context menu.
 - **Keyboard shortcuts**: `Ctrl+F` (`⌘F` on macOS) focuses search, `Ctrl+,` (`⌘,`) opens the settings, `Esc` clears the search or else stops playback. They are handled by `HomePage._onKey`, a `HardwareKeyboard` handler, so they work wherever the focus is (also after clicking a pad) and are ignored while a dialog or menu (another route) is open. Keep new shortcuts there. The settings page is such a route: it closes itself on `Esc` through `CallbackShortcuts`.
 - **Search** filters by name across **all** categories; the sidebar then highlights no category, and clicking one clears the search.
-- **Internationalization**: never hardcode user-facing text. Add the message to `locales/app_en.arb` with an `@` description (and `placeholders` for variables) and to **every** other `locales/app_<lang>.arb`, then read it with `AppLocalizations.of(context).messageId`. Message IDs are camelCase and prefixed by area (`topBar`, `sidebar`, `settings`, `grid`, `playback`, `delete`, `empty`, `errors`). Plurals use ICU syntax (`{count, plural, =1{..} other{..}}`). `test/i18n_test.dart` fails when a locale misses a message or uses different variables. Store errors unformatted (`StatusError`) so they follow language changes. Log messages stay in English.
+- **Internationalization**: never hardcode user-facing text. Add the message to `locales/app_en.arb` with an `@` description (and `placeholders` for variables) and to **every** other `locales/app_<lang>.arb`, then read it with `AppLocalizations.of(context).messageId`. Message IDs are camelCase and prefixed by area (`topBar`, `sidebar`, `settings`, `grid`, `playback`, `rename`, `cover`, `delete`, `empty`, `errors`). Plurals use ICU syntax (`{count, plural, =1{..} other{..}}`). `test/i18n_test.dart` fails when a locale misses a message or uses different variables. Store errors unformatted (`StatusError`) so they follow language changes. Log messages stay in English.
 
 ### 4.3 Filesystem & State Synchronization
 
@@ -142,7 +144,7 @@ windows/ linux/ macos/  # Platform runners (window title and size live here)
 - **Graceful desynchronization**: files can be renamed, moved or deleted externally at any time.
 - Each sync pass rescans every category directory, so dead references disappear on the next pass. Images that fail to load fall back to the placeholder color (`errorBuilder`).
 - **Selection is tracked by name**: after a sync, the selected category is restored by name, never kept as a raw index that can drift when folders are added or removed.
-- If the playing file is deleted through the app, stop playback before removing it.
+- If the playing file is deleted or renamed through the app, stop playback first: the output streams it from disk and keeps it open.
 - Covers are shown with `Image.file` and a `cacheWidth` matching the pad's physical size, so large pictures are not decoded at full resolution. When the app replaces a cover it clears the image cache and bumps `_coverRevision`, which keys each pad's `Image`, so a file rewritten under the same name is decoded again.
 
 ---

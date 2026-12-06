@@ -43,6 +43,7 @@ Soundpad/
 | Stop             | Click the playing pad again, click **Stop**, or press `Esc`.                 |
 | Search           | Press `Ctrl+F` (`⌘F` on macOS) and type. `Esc` clears the search.            |
 | Add a picture    | Right-click its pad, choose **Set image…**, then paste a URL or click the 📁.  |
+| Rename a sound   | Right-click its pad and click its name (the ✏️ next to it).                  |
 | Delete a sound   | Right-click its pad and choose **Delete file…**. You'll be asked to confirm. |
 | Open settings    | Click **Settings** at the bottom of the sidebar, or press `Ctrl+,` (`⌘,`).  |
 | Play into a mic  | Install a virtual cable such as VB-CABLE, pick **CABLE Input** in **Settings → Audio**, and choose **CABLE Output** as the microphone in your call or game. |

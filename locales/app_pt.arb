@@ -35,6 +35,12 @@
   "playbackStopHint": "Parar (Esc)",
   "playbackUnknownSound": "Desconhecido",
 
+  "renameMenu": "Renomear",
+  "renameTitle": "Renomear som",
+  "renameInvalid": "Esse nome não pode ser usado. Evite {characters} e ponto ou espaço no final.",
+  "renameConfirm": "Renomear",
+  "renameCancel": "Cancelar",
+
   "deleteMenu": "Excluir arquivo…",
   "deleteTitle": "Excluir arquivo?",
   "deleteBody": "\"{fileName}\" será excluído permanentemente do disco.",
@@ -64,6 +70,8 @@
   "errorsOpenFolderFailed": "Não foi possível abrir a pasta: {error}",
   "errorsOutputDeviceFailed": "Não foi possível trocar a saída de áudio: {error}",
   "errorsFilePickerFailed": "Não foi possível abrir o seletor de arquivos: {error}",
+  "errorsRenameExists": "Já existe um som chamado {name} nesta categoria.",
+  "errorsRenameFailed": "Não foi possível renomear {name}: {error}",
   "errorsCoverNotImage": "{name}: a imagem não é PNG, JPEG nem WebP.",
   "errorsCoverTooLarge": "{name}: a imagem passa de {maxMb} MB.",
   "errorsCoverDownloadFailed": "Não foi possível baixar a imagem de {name}: {error}",

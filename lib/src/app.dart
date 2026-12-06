@@ -18,6 +18,7 @@ import 'model.dart';
 import 'pad.dart';
 import 'panels.dart';
 import 'preferences.dart';
+import 'rename.dart';
 import 'scanner.dart';
 import 'settings.dart';
 import 'theme.dart';
@@ -137,6 +138,22 @@ final class CoverError extends StatusError {
   }
 }
 
+/// A sound could not be renamed.
+final class RenameError extends StatusError {
+  /// Creates the error for the sound at [path] failing with [problem]; [error] is the operating system's
+  /// description, or the wanted name when it is taken.
+  const RenameError(super.path, this.problem, super.error);
+
+  /// What went wrong.
+  final RenameProblem problem;
+
+  @override
+  String message(AppLocalizations l10n) => switch (problem) {
+    RenameProblem.exists => l10n.errorsRenameExists(error),
+    RenameProblem.file => l10n.errorsRenameFailed(p.basenameWithoutExtension(path), error),
+  };
+}
+
 /// User intent collected while rendering a pad, applied by [_HomePageState._apply].
 sealed class PadAction {
   const PadAction();
@@ -163,6 +180,15 @@ final class AskDeleteAction extends PadAction {
   const AskDeleteAction(this.path);
 
   /// Audio file to delete.
+  final String path;
+}
+
+/// Ask for a new name, then rename the sound at [path] and its covers.
+final class AskRenameAction extends PadAction {
+  /// Creates the action asking to rename [path].
+  const AskRenameAction(this.path);
+
+  /// Audio file to rename.
   final String path;
 }
 
@@ -291,7 +317,26 @@ class _HomePageState extends State<HomePage> {
       case AskCoverAction(:final path):
         final source = await showDialog<CoverSource>(context: context, builder: (_) => const _CoverDialog());
         if (source != null) await _setCover(path, () => setCover(path, source));
+      case AskRenameAction(:final path):
+        final name = await showDialog<String>(
+          context: context,
+          builder: (_) => _RenameDialog(name: p.basenameWithoutExtension(path), extension: p.extension(path)),
+        );
+        if (name != null) await _renameSound(path, name);
     }
+  }
+
+  /// Renames the sound at [path] to [name], stopping it first if it is playing, then shows the result.
+  Future<void> _renameSound(String path, String name) async {
+    // The output streams the file from disk, which keeps it open.
+    if (_audio.currentPath == path) await _audio.stop();
+    try {
+      await renameSound(path, name);
+    } on RenameException catch (err) {
+      final detail = err.problem == RenameProblem.exists ? name : err.detail;
+      if (mounted) setState(() => _statusError = RenameError(path, err.problem, detail));
+    }
+    await _syncLibrary();
   }
 
   /// Runs [save], which writes a cover for [path], then shows the new cover or the failure.
@@ -372,10 +417,27 @@ class _HomePageState extends State<HomePage> {
       context: context,
       position: RelativeRect.fromRect(position & Size.zero, Offset.zero & overlay.size),
       items: [
+        // The header names the sound; clicking it, or its pencil, renames it.
         PopupMenuItem(
-          enabled: false,
-          height: 30,
-          child: Text(sound.name, style: semibold(13, color: palette.text)),
+          value: AskRenameAction(sound.path),
+          height: 34,
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  sound.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: semibold(13, color: palette.text),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Tooltip(
+                message: l10n.renameMenu,
+                child: Icon(Icons.edit_outlined, size: 16, color: palette.textMuted),
+              ),
+            ],
+          ),
         ),
         const PopupMenuDivider(),
         PopupMenuItem(
@@ -720,6 +782,99 @@ class _CoverDialogState extends State<_CoverDialog> {
           onPressed: _source == null ? null : _submit,
           style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius))),
           child: Text(l10n.coverConfirm),
+        ),
+      ],
+    );
+  }
+}
+
+/// Asks for a sound's new name, without its [extension], which is shown but kept. Pops the name, or nothing
+/// when cancelled or unchanged.
+class _RenameDialog extends StatefulWidget {
+  const _RenameDialog({required this.name, required this.extension});
+
+  /// The current name, selected for replacement.
+  final String name;
+
+  /// The file's extension with its dot, such as `.mp3`.
+  final String extension;
+
+  @override
+  State<_RenameDialog> createState() => _RenameDialogState();
+}
+
+class _RenameDialogState extends State<_RenameDialog> {
+  late final TextEditingController _text = TextEditingController(text: widget.name)
+    ..selection = TextSelection(baseOffset: 0, extentOffset: widget.name.length);
+
+  String get _name => _text.text.trim();
+
+  bool get _valid => isValidSoundName(_name);
+
+  @override
+  void initState() {
+    super.initState();
+    _text.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (!_valid) return;
+    Navigator.of(context).pop(_name == widget.name ? null : _name);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final palette = Palette.of(context);
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(radius),
+      borderSide: BorderSide(color: palette.border),
+    );
+    return AlertDialog(
+      title: Text(l10n.renameTitle),
+      content: SizedBox(
+        width: 420,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              controller: _text,
+              autofocus: true,
+              onSubmitted: (_) => _submit(),
+              style: TextStyle(fontSize: 14, color: palette.text),
+              decoration: InputDecoration(
+                suffixText: widget.extension,
+                suffixStyle: TextStyle(fontSize: 14, color: palette.textMuted),
+                isDense: true,
+                filled: true,
+                fillColor: palette.surface,
+                border: border,
+                enabledBorder: border,
+              ),
+            ),
+            if (!_valid && _text.text.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(
+                l10n.renameInvalid(forbiddenNameCharacters.split('').join(' ')),
+                style: TextStyle(fontSize: 12, color: palette.danger),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l10n.renameCancel)),
+        FilledButton(
+          onPressed: _valid ? _submit : null,
+          style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius))),
+          child: Text(l10n.renameConfirm),
         ),
       ],
     );
