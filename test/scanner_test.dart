@@ -17,17 +17,24 @@ void main() {
     await file.writeAsString('');
   }
 
-  test('pairs covers case-insensitively and sorts sounds by name', () async {
+  test('pairs covers from the covers folder case-insensitively and sorts sounds by name', () async {
     await touch('memes/b.mp3');
     await touch('memes/A.WAV');
-    await touch('memes/a.PNG');
-    await touch('memes/notes.txt');
-    await touch('memes/orphan.jpg');
+    await touch('memes/covers/a.PNG');
+    await touch('memes/covers/orphan.jpg');
+    await touch('memes/covers/notes.txt');
+    // Images next to the audio are no longer covers.
+    await touch('memes/b.png');
 
     final sounds = await scanSoundsInDir(Directory(p.join(root.path, 'memes')));
     expect(sounds.map((s) => s.name), ['A', 'b']);
-    expect(sounds[0].imagePath, p.join(root.path, 'memes', 'a.PNG'));
+    expect(sounds[0].imagePath, p.join(root.path, 'memes', 'covers', 'a.PNG'));
     expect(sounds[1].imagePath, isNull);
+  });
+
+  test('audio files in the covers folder are not pads', () async {
+    await touch('memes/covers/stray.mp3');
+    expect(await scanSoundsInDir(Directory(p.join(root.path, 'memes'))), isEmpty);
   });
 
   test('lists one sorted category per folder and ignores loose and nested files', () async {
@@ -50,7 +57,7 @@ void main() {
 
   test('rescanning an unchanged folder yields an equal library', () async {
     await touch('memes/horn.mp3');
-    await touch('memes/horn.png');
+    await touch('memes/covers/horn.png');
     final first = await scanLibrary(root);
     final second = await scanLibrary(root);
     expect(sameLibrary(first!, second!), isTrue);

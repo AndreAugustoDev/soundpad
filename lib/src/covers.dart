@@ -1,0 +1,160 @@
+/// Setting a sound's cover: from an image file or a web address, saved in its category's covers folder.
+///
+/// The image's format comes from its first bytes, not from its name or the server's word, so a web page or a
+/// renamed file is refused instead of saved as a broken cover. A new cover replaces every other image with the
+/// sound's stem in the covers folder, so exactly one is left to pair.
+library;
+
+import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:logging/logging.dart';
+import 'package:path/path.dart' as p;
+
+import 'scanner.dart';
+
+final Logger _log = Logger('covers');
+
+/// Largest cover accepted, in bytes.
+const int maxCoverBytes = 20 * 1024 * 1024;
+
+/// How long a download may take before it is abandoned.
+const Duration downloadTimeout = Duration(seconds: 30);
+
+/// Why a cover could not be set.
+enum CoverProblem {
+  /// The data is not a PNG, JPEG or WebP image.
+  notImage,
+
+  /// The image is larger than [maxCoverBytes].
+  tooLarge,
+
+  /// The download failed: no connection, an HTTP error or a timeout.
+  download,
+
+  /// The image could not be read or the cover could not be written.
+  file,
+}
+
+/// A cover that could not be set, with the [problem] and the operating system's or server's [detail].
+final class CoverException implements Exception {
+  /// Creates the exception for [problem], described by [detail].
+  const CoverException(this.problem, [this.detail = '']);
+
+  /// What went wrong.
+  final CoverProblem problem;
+
+  /// The cause, from the operating system or the server; empty when [problem] says it all.
+  final String detail;
+
+  @override
+  String toString() => 'CoverException(${problem.name}: $detail)';
+}
+
+/// The extension of the image format [bytes] start with (`png`, `jpg` or `webp`), or `null` for anything else.
+String? sniffImageExtension(List<int> bytes) {
+  bool startsWith(List<int> prefix, [int offset = 0]) {
+    if (bytes.length < offset + prefix.length) return false;
+    for (var i = 0; i < prefix.length; i++) {
+      if (bytes[offset + i] != prefix[i]) return false;
+    }
+    return true;
+  }
+
+  if (startsWith(const [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])) return 'png';
+  if (startsWith(const [0xFF, 0xD8, 0xFF])) return 'jpg';
+  // RIFF....WEBP
+  if (startsWith(const [0x52, 0x49, 0x46, 0x46]) && startsWith(const [0x57, 0x45, 0x42, 0x50], 8)) return 'webp';
+  return null;
+}
+
+/// The web address in [text] if a cover can be downloaded from it (`http` or `https` with a host), else `null`.
+Uri? parseCoverUrl(String text) {
+  final uri = Uri.tryParse(text.trim());
+  if (uri == null || !(uri.isScheme('http') || uri.isScheme('https')) || uri.host.isEmpty) return null;
+  return uri;
+}
+
+/// Sets the image at [imagePath] as the cover of the sound at [audioPath]; returns the saved cover's path.
+///
+/// Throws a [CoverException].
+Future<String> setCoverFromFile(String audioPath, String imagePath) async {
+  final file = File(imagePath);
+  final Uint8List bytes;
+  try {
+    if (await file.length() > maxCoverBytes) throw const CoverException(CoverProblem.tooLarge);
+    bytes = await file.readAsBytes();
+  } on FileSystemException catch (err) {
+    _log.warning('Failed to read cover image $imagePath', err);
+    throw CoverException(CoverProblem.file, err.osError?.message ?? err.message);
+  }
+  return _save(audioPath, bytes);
+}
+
+/// Downloads the image at [url] and sets it as the cover of the sound at [audioPath]; returns the saved cover's
+/// path.
+///
+/// Throws a [CoverException]. [client] is closed afterwards; tests pass their own.
+Future<String> setCoverFromUrl(String audioPath, Uri url, {HttpClient? client}) async {
+  final http = client ?? (HttpClient()..connectionTimeout = const Duration(seconds: 10));
+  try {
+    final bytes = await _download(http, url).timeout(downloadTimeout);
+    return await _save(audioPath, bytes);
+  } on TimeoutException {
+    _log.warning('Timed out downloading cover $url');
+    throw const CoverException(CoverProblem.download, 'timeout');
+  } on IOException catch (err) {
+    _log.warning('Failed to download cover $url', err);
+    throw CoverException(CoverProblem.download, err is HttpException ? err.message : '$err');
+  } finally {
+    http.close(force: true);
+  }
+}
+
+/// Fetches [url] with [http], refusing error responses and bodies over [maxCoverBytes].
+Future<Uint8List> _download(HttpClient http, Uri url) async {
+  final request = await http.getUrl(url);
+  final response = await request.close();
+  if (response.statusCode < 200 || response.statusCode >= 300) {
+    // Drain the body so the connection is released.
+    await response.drain<void>();
+    throw CoverException(CoverProblem.download, 'HTTP ${response.statusCode} ${response.reasonPhrase}'.trim());
+  }
+  if (response.contentLength > maxCoverBytes) throw const CoverException(CoverProblem.tooLarge);
+  final bytes = BytesBuilder(copy: false);
+  await for (final chunk in response) {
+    bytes.add(chunk);
+    if (bytes.length > maxCoverBytes) throw const CoverException(CoverProblem.tooLarge);
+  }
+  return bytes.takeBytes();
+}
+
+/// Writes [bytes] as the cover of [audioPath] and removes the images it replaces.
+Future<String> _save(String audioPath, Uint8List bytes) async {
+  final extension = sniffImageExtension(bytes);
+  if (extension == null) throw const CoverException(CoverProblem.notImage);
+
+  final dir = Directory(coversDirOf(audioPath));
+  final stem = p.basenameWithoutExtension(audioPath);
+  final target = p.join(dir.path, '$stem.$extension');
+  try {
+    await dir.create(recursive: true);
+    await File(target).writeAsBytes(bytes, flush: true);
+    await for (final entity in dir.list(followLinks: false)) {
+      final ext = p.extension(entity.path).toLowerCase();
+      if (entity is File &&
+          !p.equals(entity.path, target) &&
+          p.basenameWithoutExtension(entity.path).toLowerCase() == stem.toLowerCase() &&
+          supportedImageExtensions.contains(ext.isEmpty ? '' : ext.substring(1))) {
+        await entity.delete();
+        _log.info('Removed replaced cover ${entity.path}');
+      }
+    }
+  } on FileSystemException catch (err) {
+    _log.warning('Failed to save cover $target', err);
+    throw CoverException(CoverProblem.file, err.osError?.message ?? err.message);
+  }
+  _log.info('Saved cover $target');
+  return target;
+}

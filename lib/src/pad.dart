@@ -41,6 +41,7 @@ class SoundPad extends StatefulWidget {
     required this.progress,
     required this.onTap,
     required this.onContextMenu,
+    this.coverRevision = 0,
   });
 
   /// The sound this pad plays.
@@ -60,6 +61,9 @@ class SoundPad extends StatefulWidget {
 
   /// Called on a secondary click with its global position.
   final ValueChanged<Offset> onContextMenu;
+
+  /// Changes when the app replaces covers, so the image reloads even if its path stayed the same.
+  final int coverRevision;
 
   @override
   State<SoundPad> createState() => _SoundPadState();
@@ -89,6 +93,7 @@ class _SoundPadState extends State<SoundPad> {
 
     final background = hasCover
         ? Image.file(
+            key: ValueKey((sound.imagePath, widget.coverRevision)),
             File(sound.imagePath!),
             fit: BoxFit.cover,
             cacheWidth: (widget.side * MediaQuery.devicePixelRatioOf(context)).round(),

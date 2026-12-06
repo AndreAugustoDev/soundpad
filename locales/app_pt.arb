@@ -38,9 +38,17 @@
   "deleteConfirm": "Excluir",
   "deleteCancel": "Cancelar",
 
+  "coverChooseFile": "Escolher imagem…",
+  "coverFromUrl": "Imagem de URL…",
+  "coverImageFiles": "Imagens",
+  "coverUrlTitle": "Definir imagem por URL",
+  "coverUrlHint": "Imagem PNG, JPEG ou WebP, de até {maxMb} MB.",
+  "coverUrlConfirm": "Definir imagem",
+  "coverCancel": "Cancelar",
+
   "emptyNoCategoriesTitle": "Nenhuma categoria ainda",
   "emptyNoCategoriesBody": "Crie subpastas com arquivos de áudio (mp3, wav, ogg, flac) dentro de:",
-  "emptyCoverTip": "Coloque uma imagem com o mesmo nome para usá-la como capa do pad.",
+  "emptyCoverTip": "Coloque uma imagem com o mesmo nome numa pasta covers dentro da categoria, ou clique com o botão direito num pad, para dar uma capa a ele.",
   "emptyFolderTitle": "Esta pasta está vazia",
   "emptyFolderBody": "Coloque arquivos de áudio suportados nela; eles aparecem sozinhos.",
   "emptyNoMatchesTitle": "Nenhum resultado",
@@ -49,5 +57,9 @@
   "errorsDismiss": "Fechar",
   "errorsCreateFolderFailed": "Não foi possível criar {path}: {error}",
   "errorsOpenFolderFailed": "Não foi possível abrir a pasta: {error}",
+  "errorsCoverNotImage": "{name}: a imagem não é PNG, JPEG nem WebP.",
+  "errorsCoverTooLarge": "{name}: a imagem passa de {maxMb} MB.",
+  "errorsCoverDownloadFailed": "Não foi possível baixar a imagem de {name}: {error}",
+  "errorsCoverSaveFailed": "Não foi possível definir a imagem de {name}: {error}",
   "errorsDeleteFailed": "Não foi possível excluir {path}: {error}"
 }

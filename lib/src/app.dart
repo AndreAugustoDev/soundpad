@@ -4,6 +4,7 @@ library;
 import 'dart:async';
 import 'dart:io';
 
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:logging/logging.dart';
@@ -12,6 +13,7 @@ import 'package:path/path.dart' as p;
 
 import '../l10n/app_localizations.dart';
 import 'audio.dart';
+import 'covers.dart';
 import 'model.dart';
 import 'pad.dart';
 import 'panels.dart';
@@ -114,6 +116,26 @@ final class DeleteError extends StatusError {
   String message(AppLocalizations l10n) => l10n.errorsDeleteFailed(path, error);
 }
 
+/// A sound's cover could not be set.
+final class CoverError extends StatusError {
+  /// Creates the error for the sound at [path] failing with [problem], described by [error].
+  const CoverError(super.path, this.problem, super.error);
+
+  /// What went wrong.
+  final CoverProblem problem;
+
+  @override
+  String message(AppLocalizations l10n) {
+    final name = p.basenameWithoutExtension(path);
+    return switch (problem) {
+      CoverProblem.notImage => l10n.errorsCoverNotImage(name),
+      CoverProblem.tooLarge => l10n.errorsCoverTooLarge(name, maxCoverBytes ~/ (1024 * 1024)),
+      CoverProblem.download => l10n.errorsCoverDownloadFailed(name, error),
+      CoverProblem.file => l10n.errorsCoverSaveFailed(name, error),
+    };
+  }
+}
+
 /// User intent collected while rendering a pad, applied by [_HomePageState._apply].
 sealed class PadAction {
   const PadAction();
@@ -140,6 +162,24 @@ final class AskDeleteAction extends PadAction {
   const AskDeleteAction(this.path);
 
   /// Audio file to delete.
+  final String path;
+}
+
+/// Pick an image file and make it the cover of the sound at [path].
+final class ChooseCoverAction extends PadAction {
+  /// Creates the action choosing a cover for [path].
+  const ChooseCoverAction(this.path);
+
+  /// Audio file whose cover changes.
+  final String path;
+}
+
+/// Ask for a web address and make the image there the cover of the sound at [path].
+final class AskCoverUrlAction extends PadAction {
+  /// Creates the action asking for a cover address for [path].
+  const AskCoverUrlAction(this.path);
+
+  /// Audio file whose cover changes.
   final String path;
 }
 
@@ -170,6 +210,9 @@ class _HomePageState extends State<HomePage> {
   List<CategoryTab> _categories = const [];
   int _selected = 0;
   StatusError? _statusError;
+
+  /// Bumped when the app replaces a cover, so pads reload images whose path did not change.
+  int _coverRevision = 0;
 
   String get _query => _search.text.trim();
 
@@ -253,7 +296,44 @@ class _HomePageState extends State<HomePage> {
         await _audio.stop();
       case AskDeleteAction(:final path):
         if (await _confirmDelete(path)) await _deleteSound(path);
+      case ChooseCoverAction(:final path):
+        if (await _chooseCoverFile(path) case final image?) await _setCover(path, () => setCoverFromFile(path, image));
+      case AskCoverUrlAction(:final path):
+        final url = await showDialog<Uri>(context: context, builder: (_) => const _CoverUrlDialog());
+        if (url != null) await _setCover(path, () => setCoverFromUrl(path, url));
     }
+  }
+
+  /// Shows the system file picker for a cover of the sound at [path]; the image's path, or `null` when the user
+  /// cancels or the picker fails.
+  Future<String?> _chooseCoverFile(String path) async {
+    final l10n = AppLocalizations.of(context);
+    try {
+      final file = await openFile(
+        acceptedTypeGroups: [XTypeGroup(label: l10n.coverImageFiles, extensions: supportedImageExtensions.toList())],
+      );
+      return file?.path;
+    } on Object catch (err, stack) {
+      _log.severe('Failed to open the file picker', err, stack);
+      if (mounted) setState(() => _statusError = CoverError(path, CoverProblem.file, '$err'));
+      return null;
+    }
+  }
+
+  /// Runs [save], which writes a cover for [path], then shows the new cover or the failure.
+  Future<void> _setCover(String path, Future<String> Function() save) async {
+    try {
+      await save();
+    } on CoverException catch (err) {
+      if (mounted) setState(() => _statusError = CoverError(path, err.problem, err.detail));
+      return;
+    }
+    // The decoded image of a replaced file with the same name would otherwise stay on screen.
+    imageCache
+      ..clear()
+      ..clearLiveImages();
+    if (mounted) setState(() => _coverRevision++);
+    await _syncLibrary();
   }
 
   /// Shows the delete confirmation dialog; `true` when the user confirms.
@@ -331,6 +411,16 @@ class _HomePageState extends State<HomePage> {
             label: isPlaying ? l10n.playbackStop : l10n.playbackPlay,
           ),
         ),
+        const PopupMenuDivider(),
+        PopupMenuItem(
+          value: ChooseCoverAction(sound.path),
+          child: _MenuEntry(icon: Icons.image_outlined, label: l10n.coverChooseFile),
+        ),
+        PopupMenuItem(
+          value: AskCoverUrlAction(sound.path),
+          child: _MenuEntry(icon: Icons.link, label: l10n.coverFromUrl),
+        ),
+        const PopupMenuDivider(),
         PopupMenuItem(
           value: AskDeleteAction(sound.path),
           child: _MenuEntry(icon: Icons.delete_outline, label: l10n.deleteMenu, color: palette.danger),
@@ -519,6 +609,7 @@ class _HomePageState extends State<HomePage> {
                     key: ValueKey(sound.path),
                     sound: sound,
                     side: fit.side,
+                    coverRevision: _coverRevision,
                     isPlaying: isPlaying,
                     progress: _audio.progress,
                     onTap: () => unawaited(_apply(isPlaying ? const StopAction() : PlayAction(sound.path))),
@@ -550,6 +641,89 @@ class _MenuEntry extends StatelessWidget {
         Icon(icon, size: 18, color: color),
         const SizedBox(width: 10),
         Text(label, style: TextStyle(fontSize: 14, color: color)),
+      ],
+    );
+  }
+}
+
+/// Asks for the web address of a cover image; pops the [Uri], or nothing when cancelled.
+class _CoverUrlDialog extends StatefulWidget {
+  const _CoverUrlDialog();
+
+  @override
+  State<_CoverUrlDialog> createState() => _CoverUrlDialogState();
+}
+
+class _CoverUrlDialogState extends State<_CoverUrlDialog> {
+  final TextEditingController _text = TextEditingController();
+
+  /// The typed address when it can be downloaded from.
+  Uri? get _url => parseCoverUrl(_text.text);
+
+  @override
+  void initState() {
+    super.initState();
+    _text.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (_url case final url?) Navigator.of(context).pop(url);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final palette = Palette.of(context);
+    return AlertDialog(
+      title: Text(l10n.coverUrlTitle),
+      content: SizedBox(
+        width: 420,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              controller: _text,
+              autofocus: true,
+              keyboardType: TextInputType.url,
+              onSubmitted: (_) => _submit(),
+              style: TextStyle(fontSize: 14, color: palette.text),
+              decoration: InputDecoration(
+                hintText: 'https://',
+                isDense: true,
+                filled: true,
+                fillColor: palette.surface,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(radius),
+                  borderSide: BorderSide(color: palette.border),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(radius),
+                  borderSide: BorderSide(color: palette.border),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              l10n.coverUrlHint(maxCoverBytes ~/ (1024 * 1024)),
+              style: TextStyle(fontSize: 12, color: palette.textMuted),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l10n.coverCancel)),
+        FilledButton(
+          onPressed: _url == null ? null : _submit,
+          style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius))),
+          child: Text(l10n.coverUrlConfirm),
+        ),
       ],
     );
   }

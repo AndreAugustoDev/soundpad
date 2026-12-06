@@ -7,7 +7,7 @@ This document establishes architectural standards, development rules, and operat
 ## 1. Project Overview
 
 - Every subfolder of the sounds library becomes a **category** in the left sidebar; every supported audio file inside it becomes a **square pad**.
-- An image sharing the audio file's stem (case-insensitive) becomes the pad cover, e.g. `SOUND.mp3` + `SOUND.png`.
+- An image in the category's `covers/` folder sharing the audio file's stem (case-insensitive) becomes the pad cover, e.g. `memes/SOUND.mp3` + `memes/covers/sound.png`. Users add covers by hand or from a pad's context menu (an image file, or an image downloaded from a URL).
 - Supported audio: `mp3`, `wav`, `ogg`, `flac`. Supported covers: `png`, `jpg`, `jpeg`, `webp`.
 - The library is re-synchronized with disk every 500 ms, so files added, renamed or deleted externally show up without a restart.
 - The library is a `Soundpad` folder inside the **XDG music directory, on every system** (`folders.defaultSoundsDir`): `$XDG_MUSIC_DIR`, else the `XDG_MUSIC_DIR` entry of `$XDG_CONFIG_HOME/user-dirs.dirs` (default `~/.config`), else `Music` in the home folder (`$HOME`, or `%USERPROFILE%` on Windows). It is resolved once at startup and created if missing. The settings page shows it and opens it in the file manager.
@@ -25,6 +25,7 @@ This document establishes architectural standards, development rules, and operat
 | `material_ui`        | 1.12    | Material widgets, themes and `GlobalMaterialLocalizations` |
 | `flutter_soloud`     | 5.5     | Audio playback through SoLoud and miniaudio, built from source by Dart build hooks; decodes MP3, WAV, OGG and FLAC itself, with no system library |
 | `shared_preferences` | 2.5     | Saved language and theme                                 |
+| `file_selector`      | 1.1     | System file picker for cover images (`openFile` with an `XTypeGroup` of extensions) |
 | `intl`               | 0.20    | Plurals and formatting for the generated localizations  |
 | `logging`            | 1.3     | Structured logging                                      |
 | `path`               | 1.9     | Path manipulation                                       |
@@ -44,6 +45,7 @@ This document establishes architectural standards, development rules, and operat
   - Loads are asynchronous, so `AudioEngine` bumps a generation counter on every `play` and `stop` and drops a source that finishes loading late.
 - **shared_preferences 2.5**: use `SharedPreferencesWithCache.create(cacheOptions: SharedPreferencesWithCacheOptions(allowList: {..}))`, not the legacy `SharedPreferences.getInstance()`.
 - **App icon**: `assets/icon/soundpad.svg` is the source. `task icons` renders it to `assets/icon/soundpad.png` and `soundpad_macos.png` (Apple's grid: the shape fills 824 of 1024 pixels), then `icons_launcher` makes `windows/runner/resources/app_icon.ico` and the macOS `AppIcon.appiconset` from them. Linux has no generated icon: `linux/CMakeLists.txt` installs `soundpad.png` in the bundle's `data/` and `my_application.cc` sets it as the window icon (`icons_launcher`'s Linux target is for Snap, which is not used). Never edit the generated files by hand.
+- **macOS sandbox**: both `.entitlements` files grant `assets.music.read-write` (the library lives in `~/Music`), `files.user-selected.read-only` (the cover picker) and `network.client` (cover downloads). A new kind of access needs its entitlement in both.
 - **Window**: title, initial size (960×640) and minimum size (600×400) are set in the platform runners (`windows/runner/main.cpp` + `WM_GETMINMAXINFO` in `win32_window.cpp`, `linux/runner/my_application.cc`, `macos/Runner/MainFlutterWindow.swift`). No window plugin is used.
 
 ---
@@ -60,6 +62,7 @@ lib/
 └── src/
     ├── app.dart         # SoundpadApp (applies the settings) and HomePage: sync, PadActions, shortcuts, dialog
     ├── audio.dart       # AudioEngine: SoLoud output, one track at a time, volume/mute, position ticks
+    ├── covers.dart      # Setting a cover from a file or URL: format sniffing, size limit, replacing old covers
     ├── folders.dart     # Default sounds folder (XDG music directory) and opening a folder in the file manager
     ├── i18n.dart        # Shipped locales, native names, OS language matching
     ├── model.dart       # Pure data: SoundItem, CategoryTab (value equality)
@@ -85,16 +88,17 @@ windows/ linux/ macos/  # Platform runners (window title and size live here)
    - `theme`: the `Palette` of each theme (`Palette.dark`, `Palette.light`), `radius` / `radiusCard`, `semibold(size)` and `buildTheme(brightness)`. Read colors with `Palette.of(context)`.
    - `i18n`: language selection only. `availableLocales()` lists the shipped locales (fallback first), `nativeName` reads each one's `languageName`, `detect` picks the first OS language with a locale (exact tag, then language code).
    - `preferences`: reads and writes the language and theme. `Preferences.none()` never saves, for tests.
+   - `covers`: sets a cover from an image file or a URL (`setCoverFromFile`, `setCoverFromUrl` through `dart:io` `HttpClient`). The format comes from the first bytes (`sniffImageExtension`), never the name or `Content-Type`; covers are capped at `maxCoverBytes` (20 MB) and downloads at `downloadTimeout`. The new cover is written as `covers/<audio stem>.<ext>` and every other image with that stem there is removed. Failures throw `CoverException` with a `CoverProblem`, shown as `CoverError`.
    - `folders`: resolves the default library folder from the environment and `user-dirs.dirs` (pure `musicDirectory` / `parseMusicDir`, tested without I/O) and opens a folder with `explorer` / `open` / `xdg-open` (`openFolder`, which throws `ProcessException`).
    - `settings`: `SettingsController` holds the language and theme and saves them through `Preferences` on every change; `SettingsPage` is the full-window route that edits them (theme: system / light / dark; language; the sounds folder, with an Open folder button whose failure shows under it, since the status bar is hidden behind the page). Both the app root and the page listen to the same controller, so an open page follows its own changes.
    - `app`: wires everything together. `SoundpadApp` owns the `SettingsController` and applies it to `MaterialApp`; `HomePage` holds the library, selection, search, status error and the sync timer.
 
 2. **UI Isolate**
-   - **Never block the UI isolate.** Disk scanning uses async `Directory.list` and runs at most once at a time (`_syncing` guard), every `syncInterval` (500 ms). **List each directory exactly once** per pass and pair covers through an in-memory map. Never `stat` or list per file.
+   - **Never block the UI isolate.** Disk scanning uses async `Directory.list` and runs at most once at a time (`_syncing` guard), every `syncInterval` (500 ms). **List each directory exactly once** per pass and pair covers through an in-memory map: a pass lists the library, each category and each category's `covers/` folder. Never `stat` or list per file.
    - If the library grows large enough to cause jank, move scanning to an isolate (`Isolate.run`) or a file watcher instead of shortening the interval.
 
 3. **Deferred Mutations**
-   - Widgets never mutate the library or the engine while building. User intent becomes a `PadAction` value (`PlayAction`, `StopAction`, `AskDeleteAction`) applied by `HomePage._apply` from event callbacks and menu results.
+   - Widgets never mutate the library or the engine while building. User intent becomes a `PadAction` value (`PlayAction`, `StopAction`, `AskDeleteAction`, `ChooseCoverAction`, `AskCoverUrlAction`) applied by `HomePage._apply` from event callbacks and menu results.
    - Pass existing lists to widgets. Never copy whole collections just to satisfy a widget's API.
 
 4. **Resource-Conscious Rebuilds**
@@ -138,7 +142,7 @@ windows/ linux/ macos/  # Platform runners (window title and size live here)
 - Each sync pass rescans every category directory, so dead references disappear on the next pass. Images that fail to load fall back to the placeholder color (`errorBuilder`).
 - **Selection is tracked by name**: after a sync, the selected category is restored by name, never kept as a raw index that can drift when folders are added or removed.
 - If the playing file is deleted through the app, stop playback before removing it.
-- Covers are shown with `Image.file` and a `cacheWidth` matching the pad's physical size, so large pictures are not decoded at full resolution.
+- Covers are shown with `Image.file` and a `cacheWidth` matching the pad's physical size, so large pictures are not decoded at full resolution. When the app replaces a cover it clears the image cache and bumps `_coverRevision`, which keys each pad's `Image`, so a file rewritten under the same name is decoded again.
 
 ---
 

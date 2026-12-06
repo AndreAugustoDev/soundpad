@@ -5,7 +5,7 @@ A simple soundboard for your desktop (Windows, Linux and macOS). Put your audio 
 ## What it does
 
 - **Your folders become categories.** Each folder inside your sounds folder is a category, and each audio file in it becomes a pad.
-- **Pads can have pictures.** Put an image next to a sound with the same name, like `airhorn.mp3` and `airhorn.png`, and it becomes the pad's cover. Pads without one get their own color.
+- **Pads can have pictures.** Right-click a pad and choose **Choose image…** or **Image from URL…**, or put an image with the sound's name in the category's `covers` folder, like `memes/airhorn.mp3` and `memes/covers/airhorn.png`. Pads without one get their own color.
 - **Changes show up on their own.** Add, rename or delete files while the app is open; the pads update in a moment.
 - **Find any sound fast** with search across every category.
 - **See what's playing**, with the elapsed and total time.
@@ -23,15 +23,16 @@ The first time it opens, Soundpad creates an empty `Soundpad` folder inside your
 Soundpad/
 ├── memes/
 │   ├── airhorn.mp3
-│   ├── airhorn.png
-│   └── sad-trombone.ogg
+│   ├── sad-trombone.ogg
+│   └── covers/
+│       └── airhorn.png
 └── music/
     └── intro.flac
 ```
 
-- Sounds go **inside a category folder**. Files placed directly in `Soundpad/`, or in folders inside a category, are not shown.
+- Sounds go **inside a category folder**. Files placed directly in `Soundpad/`, or in folders inside a category, are not shown. The `covers` folder only holds pictures.
 - Supported sounds: **MP3, WAV, OGG, FLAC**.
-- Supported pictures: **PNG, JPG, JPEG, WEBP**.
+- Supported pictures: **PNG, JPG, JPEG, WEBP**, up to 20 MB.
 
 ## How to use
 
@@ -40,6 +41,7 @@ Soundpad/
 | Play a sound     | Click its pad. Clicking another pad switches to it.                          |
 | Stop             | Click the playing pad again, click **Stop**, or press `Esc`.                 |
 | Search           | Press `Ctrl+F` (`⌘F` on macOS) and type. `Esc` clears the search.            |
+| Add a picture    | Right-click its pad and choose **Choose image…** or **Image from URL…**.      |
 | Delete a sound   | Right-click its pad and choose **Delete file…**. You'll be asked to confirm. |
 | Open settings    | Click **Settings** at the bottom of the sidebar, or press `Ctrl+,` (`⌘,`).  |
 | Change the theme | In **Settings**, pick System, Light or Dark.                                 |
