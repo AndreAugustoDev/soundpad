@@ -1,4 +1,4 @@
-/// Saved preferences: the interface language and the theme, nothing else.
+/// Saved preferences: the interface language, the theme and the audio output device, nothing else.
 library;
 
 import 'package:logging/logging.dart';
@@ -12,6 +12,9 @@ const String languageKey = 'language';
 
 /// Storage key of the chosen theme: `dark`, `light` or `system`.
 const String themeKey = 'theme';
+
+/// Storage key of the chosen output device's name; absent for the system default.
+const String outputDeviceKey = 'outputDevice';
 
 /// The stored name of a theme mode. See [parseThemeMode].
 String themeModeName(ThemeMode mode) => switch (mode) {
@@ -28,7 +31,7 @@ ThemeMode? parseThemeMode(String? name) => switch (name) {
   _ => null,
 };
 
-/// Reads and writes the saved language and theme.
+/// Reads and writes the saved language, theme and output device.
 ///
 /// Works without storage too: when the platform store cannot be opened, nothing is remembered and a
 /// warning is logged.
@@ -44,7 +47,7 @@ class Preferences {
   static Future<Preferences> load() async {
     try {
       final store = await SharedPreferencesWithCache.create(
-        cacheOptions: const SharedPreferencesWithCacheOptions(allowList: {languageKey, themeKey}),
+        cacheOptions: const SharedPreferencesWithCacheOptions(allowList: {languageKey, themeKey, outputDeviceKey}),
       );
       return Preferences._(store);
     } on Object catch (err, stack) {
@@ -59,13 +62,21 @@ class Preferences {
   /// The saved theme mode, if any and still valid.
   ThemeMode? get themeMode => parseThemeMode(_store?.getString(themeKey));
 
-  /// Saves both preferences.
-  Future<void> save({required Locale locale, required ThemeMode themeMode}) async {
+  /// The saved output device's name, if one was chosen over the system default.
+  String? get outputDevice => _store?.getString(outputDeviceKey);
+
+  /// Saves every preference; a `null` [outputDevice] stands for the system default.
+  Future<void> save({required Locale locale, required ThemeMode themeMode, required String? outputDevice}) async {
     final store = _store;
     if (store == null) return;
     try {
       await store.setString(languageKey, locale.toLanguageTag());
       await store.setString(themeKey, themeModeName(themeMode));
+      if (outputDevice == null) {
+        await store.remove(outputDeviceKey);
+      } else {
+        await store.setString(outputDeviceKey, outputDevice);
+      }
     } on Object catch (err, stack) {
       _log.warning('Failed to save preferences', err, stack);
     }

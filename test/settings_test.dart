@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:soundpad/l10n/app_localizations.dart';
+import 'package:soundpad/src/audio.dart';
 import 'package:soundpad/src/preferences.dart';
 import 'package:soundpad/src/settings.dart';
 import 'package:soundpad/src/theme.dart';
@@ -11,7 +12,7 @@ import 'package:soundpad/src/theme.dart';
 void main() {
   group('SettingsController', () {
     test('starts from the system language and theme without saved preferences', () {
-      final settings = SettingsController.load(Preferences.none(), const [Locale('pt', 'BR')]);
+      final settings = SettingsController.load(Preferences.none(), const [Locale('pt', 'BR')], AudioEngine.disabled());
       expect(settings.locale, const Locale('pt'));
       expect(settings.themeMode, ThemeMode.system);
     });
@@ -21,6 +22,7 @@ void main() {
         preferences: Preferences.none(),
         locale: const Locale('en'),
         themeMode: ThemeMode.system,
+        audio: AudioEngine.disabled(),
       );
       var notified = 0;
       settings.addListener(() => notified++);
@@ -43,6 +45,7 @@ void main() {
       preferences: Preferences.none(),
       locale: const Locale('en'),
       themeMode: ThemeMode.system,
+      audio: AudioEngine.disabled(),
     );
     final folder = Directory('sounds');
 
@@ -112,6 +115,7 @@ void main() {
             preferences: Preferences.none(),
             locale: const Locale('en'),
             themeMode: ThemeMode.dark,
+            audio: AudioEngine.disabled(),
           ),
           soundsDir: folder,
           openFolder: openFolder,
@@ -119,6 +123,9 @@ void main() {
       ),
     );
 
+    // Below the fold of a 640-pixel window.
+    await tester.ensureVisible(find.text('Open folder'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Open folder'));
     await tester.pump();
     expect(opened, [folder.path]);
@@ -128,5 +135,38 @@ void main() {
     await tester.tap(find.text('Open folder'));
     await tester.pump();
     expect(find.text('Could not open the folder: not found'), findsOneWidget);
+  });
+
+  testWidgets('the output picker offers the system default and shows why a switch failed', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(960, 640));
+    final audio = AudioEngine.disabled();
+    expect(audio.outputDevices(), isEmpty);
+    await expectLater(audio.setOutputDevice('CABLE Input'), throwsA(isA<AudioDeviceException>()));
+
+    await tester.pumpWidget(
+      MaterialApp(
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        theme: buildTheme(Brightness.light),
+        home: SettingsPage(
+          settings: SettingsController(
+            preferences: Preferences.none(),
+            locale: const Locale('en'),
+            themeMode: ThemeMode.light,
+            audio: audio,
+          ),
+          soundsDir: Directory('sounds'),
+        ),
+      ),
+    );
+    expect(find.text('System default'), findsOneWidget);
+
+    await tester.tap(find.text('System default'));
+    await tester.pumpAndSettle();
+    // The open menu lists the default again, checked, above the (here empty) device list.
+    expect(find.text('System default'), findsNWidgets(2));
+    await tester.tap(find.text('System default').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Could not switch the audio output: no audio output'), findsOneWidget);
   });
 }

@@ -1,5 +1,5 @@
-/// Settings: the interface language and theme ([SettingsController]) and the page that edits them
-/// ([SettingsPage]).
+/// Settings: the interface language, theme and audio output ([SettingsController]) and the page that edits
+/// them ([SettingsPage]).
 library;
 
 import 'dart:async';
@@ -10,6 +10,7 @@ import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_localizations.dart';
+import 'audio.dart';
 import 'folders.dart' as folders;
 import 'i18n.dart' as i18n;
 import 'preferences.dart';
@@ -20,34 +21,60 @@ final Logger _log = Logger('settings');
 /// Width the settings content is centered in.
 const double _contentWidth = 560;
 
-/// The interface language and theme, saved through [Preferences] as soon as they change.
+/// The interface language, theme and audio output device, saved through [Preferences] as soon as they change.
 ///
 /// Shared by the app root, which applies them, and [SettingsPage], which edits them, so the page stays current
-/// while it is open.
+/// while it is open. The output device is switched on [audio], which already plays through the saved one.
 class SettingsController extends ChangeNotifier {
-  /// Creates the controller with [locale] and [themeMode], saving later changes to [preferences].
-  SettingsController({required this._preferences, required this._locale, required this._themeMode});
+  /// Creates the controller with [locale] and [themeMode], saving later changes to [preferences]. The saved
+  /// [outputDevice] is kept until another is chosen, even while it is not connected.
+  SettingsController({
+    required this._preferences,
+    required this._locale,
+    required this._themeMode,
+    required this._audio,
+    String? outputDevice,
+  }) : _savedOutputDevice = outputDevice;
 
   /// Creates the controller from the values saved in [preferences]. Without them, the language is the first of
   /// the operating system's [systemLocales] that is shipped and the theme follows the system.
-  factory SettingsController.load(Preferences preferences, List<Locale> systemLocales) {
+  factory SettingsController.load(Preferences preferences, List<Locale> systemLocales, AudioEngine audio) {
     final available = i18n.availableLocales();
     return SettingsController(
       preferences: preferences,
       locale: i18n.parseLocale(available, preferences.language) ?? i18n.detect(available, systemLocales),
       themeMode: preferences.themeMode ?? ThemeMode.system,
+      audio: audio,
+      outputDevice: preferences.outputDevice,
     );
   }
 
   final Preferences _preferences;
+  final AudioEngine _audio;
   Locale _locale;
   ThemeMode _themeMode;
+  String? _savedOutputDevice;
 
   /// Interface language.
   Locale get locale => _locale;
 
   /// Theme: light, dark or the operating system's.
   ThemeMode get themeMode => _themeMode;
+
+  /// Name of the output device in use, or `null` while following the system default.
+  String? get outputDevice => _audio.outputDevice;
+
+  /// Names of the connected output devices, read again on every call.
+  List<String> outputDevices() => _audio.outputDevices();
+
+  /// Plays through the device called [name], or the system default when it is `null`, and saves the choice.
+  ///
+  /// Throws an [AudioDeviceException] when the switch fails; the saved choice is then left as it was.
+  Future<void> setOutputDevice(String? name) async {
+    await _audio.setOutputDevice(name);
+    _savedOutputDevice = name;
+    _changed();
+  }
 
   /// Switches the interface to [locale] and saves it.
   void setLocale(Locale locale) {
@@ -66,7 +93,7 @@ class SettingsController extends ChangeNotifier {
   void _changed() {
     notifyListeners();
     // Preferences.save logs its own failures: an unsaved preference only matters at the next start.
-    unawaited(_preferences.save(locale: _locale, themeMode: _themeMode));
+    unawaited(_preferences.save(locale: _locale, themeMode: _themeMode, outputDevice: _savedOutputDevice));
   }
 }
 
@@ -129,6 +156,15 @@ class SettingsPage extends StatelessWidget {
                     ],
                   ),
                   _Section(
+                    title: l10n.settingsAudio,
+                    children: [
+                      _Field(
+                        label: l10n.settingsOutputDevice,
+                        child: _OutputPicker(settings: settings),
+                      ),
+                    ],
+                  ),
+                  _Section(
                     title: l10n.settingsLanguage,
                     children: [
                       for (final locale in i18n.availableLocales())
@@ -154,6 +190,86 @@ class SettingsPage extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The output device in use, with a menu of the connected ones read when it opens, and why a switch failed.
+class _OutputPicker extends StatefulWidget {
+  const _OutputPicker({required this.settings});
+
+  final SettingsController settings;
+
+  @override
+  State<_OutputPicker> createState() => _OutputPickerState();
+}
+
+class _OutputPickerState extends State<_OutputPicker> {
+  /// Why the last switch failed, from the audio backend; unformatted, so the message follows language changes.
+  String? _error;
+
+  Future<void> _select(String? name) async {
+    setState(() => _error = null);
+    try {
+      await widget.settings.setOutputDevice(name);
+    } on AudioDeviceException catch (err) {
+      if (mounted) setState(() => _error = err.detail);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Palette.of(context);
+    final l10n = AppLocalizations.of(context);
+    final current = widget.settings.outputDevice;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // The selection is a record, because a null menu value would read as a dismissed menu.
+        PopupMenuButton<({String? name})>(
+          tooltip: '',
+          position: PopupMenuPosition.under,
+          onSelected: (choice) => unawaited(_select(choice.name)),
+          itemBuilder: (context) => [
+            for (final name in [null, ...widget.settings.outputDevices()])
+              CheckedPopupMenuItem(
+                value: (name: name),
+                checked: name == current,
+                child: Text(name ?? l10n.settingsOutputSystemDefault, overflow: TextOverflow.ellipsis),
+              ),
+          ],
+          child: Container(
+            height: 34,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            decoration: BoxDecoration(
+              color: palette.surface,
+              border: Border.all(color: palette.border),
+              borderRadius: BorderRadius.circular(radius),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.speaker_outlined, size: 16, color: palette.textMuted),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    current ?? l10n.settingsOutputSystemDefault,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 13, color: palette.text),
+                  ),
+                ),
+                Icon(Icons.expand_more, size: 16, color: palette.textMuted),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(l10n.settingsOutputHint, style: TextStyle(fontSize: 12, color: palette.textMuted)),
+        if (_error case final error?) ...[
+          const SizedBox(height: 6),
+          Text(l10n.errorsOutputDeviceFailed(error), style: TextStyle(fontSize: 12, color: palette.danger)),
+        ],
+      ],
     );
   }
 }

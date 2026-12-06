@@ -31,6 +31,14 @@
   "@settingsThemeLight": { "description": "Light theme option." },
   "settingsThemeDark": "Dark",
   "@settingsThemeDark": { "description": "Dark theme option." },
+  "settingsAudio": "Audio",
+  "@settingsAudio": { "description": "Caption of the audio output section." },
+  "settingsOutputDevice": "Output",
+  "@settingsOutputDevice": { "description": "Label of the output device picker." },
+  "settingsOutputSystemDefault": "System default",
+  "@settingsOutputSystemDefault": { "description": "Output option that follows the operating system's default device." },
+  "settingsOutputHint": "To play into calls and games as a microphone, pick a virtual cable such as VB-CABLE's “CABLE Input” and use its “CABLE Output” as the microphone there.",
+  "@settingsOutputHint": { "description": "Hint under the output device picker." },
   "settingsLanguage": "Language",
   "@settingsLanguage": { "description": "Caption of the interface language list." },
   "settingsLibrary": "Library",
@@ -118,6 +126,11 @@
   "errorsOpenFolderFailed": "Could not open the folder: {error}",
   "@errorsOpenFolderFailed": {
     "description": "The file manager could not be started to show the sounds folder.",
+    "placeholders": { "error": { "type": "String" } }
+  },
+  "errorsOutputDeviceFailed": "Could not switch the audio output: {error}",
+  "@errorsOutputDeviceFailed": {
+    "description": "The chosen output device could not be used.",
     "placeholders": { "error": { "type": "String" } }
   },
   "errorsCoverNotImage": "{name}: the image is not PNG, JPEG or WebP.",

@@ -59,6 +59,7 @@ class _SoundpadAppState extends State<SoundpadApp> {
   late final SettingsController _settings = SettingsController.load(
     widget.preferences,
     WidgetsBinding.instance.platformDispatcher.locales,
+    widget.audio,
   );
 
   @override

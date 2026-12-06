@@ -42,6 +42,7 @@ This document establishes architectural standards, development rules, and operat
   - `SoLoud.instance.init()` is asynchronous: `AudioEngine.start()` awaits it in `main`, and a failure leaves the engine disabled instead of crashing. Every other call throws `SoLoudNotInitializedException` before `init`.
   - `loadFile(path, mode: LoadMode.disk)` → `AudioSource`, streamed from disk so long files start at once (`LoadMode.memory` decodes the whole file first). `play(source)` → `SoundHandle`. `disposeSource(source)` stops its voices and frees it; `deinit()` frees everything.
   - `setGlobalVolume(0.0..1.0)` drives volume and mute. `getPosition(handle)` / `getLength(source)` give the position (`Duration.zero` while unknown); check `getIsValidVoiceHandle(handle)` first. Completion: `source.allInstancesFinished` emits when its last voice ends.
+  - Output devices: `listPlaybackDevices()` → `PlaybackDevice` (`id`, `name`, `isDefault`), callable before `init`. `init(device: ..)` starts on one; `changeDevice(newDevice: ..)` switches while running and keeps loaded sounds and playing voices (`null` = system default). Ids are not stable across runs, so devices are saved and matched **by name**.
   - Loads are asynchronous, so `AudioEngine` bumps a generation counter on every `play` and `stop` and drops a source that finishes loading late.
 - **shared_preferences 2.5**: use `SharedPreferencesWithCache.create(cacheOptions: SharedPreferencesWithCacheOptions(allowList: {..}))`, not the legacy `SharedPreferences.getInstance()`.
 - **App icon**: `assets/icon/soundpad.svg` is the source. `task icons` renders it to `assets/icon/soundpad.png` and `soundpad_macos.png` (Apple's grid: the shape fills 824 of 1024 pixels), then `icons_launcher` makes `windows/runner/resources/app_icon.ico` and the macOS `AppIcon.appiconset` from them. Linux has no generated icon: `linux/CMakeLists.txt` installs `soundpad.png` in the bundle's `data/` and `my_application.cc` sets it as the window icon (`icons_launcher`'s Linux target is for Snap, which is not used). Never edit the generated files by hand.
@@ -68,9 +69,9 @@ lib/
     ├── model.dart       # Pure data: SoundItem, CategoryTab (value equality)
     ├── pad.dart         # Custom-painted widgets: SoundPad, Marquee, CategoryRow
     ├── panels.dart      # Sidebar, SearchBox, VolumeControls, GridHeading, EmptyState, StatusBar, NowPlayingBar
-    ├── preferences.dart # Saved language and theme
+    ├── preferences.dart # Saved language, theme and output device
     ├── scanner.dart     # Async disk scan: category discovery, audio/cover pairing
-    ├── settings.dart    # SettingsController (language, theme, saved on change) and SettingsPage
+    ├── settings.dart    # SettingsController (language, theme, output device, saved on change) and SettingsPage
     ├── theme.dart       # Palette (dark/light), radii, semibold(), buildTheme()
     └── ui.dart          # Layout math, formatting, padColors, drawn icons (wave, play, stop)
 test/              # Unit tests per module and a widget smoke test of the whole app
@@ -81,16 +82,16 @@ windows/ linux/ macos/  # Platform runners (window title and size live here)
 
 1. **Separation of Concerns**
    - `model`: pure domain data. Must not import Flutter, audio or I/O packages.
-   - `audio`: owns the SoLoud output and plays one track at a time. Exposes `play`, `stop`, `setVolume`, `setMuted`, `currentPath`, `isPlaying`, `volume`, `isMuted` and `progress`. Mute is separate from volume, so unmuting restores the previous level. `AudioEngine.disabled()` builds an engine without output for tests. The engine is created in `main` by `AudioEngine.start()` and passed to `SoundpadApp`.
+   - `audio`: owns the SoLoud output and plays one track at a time. Exposes `play`, `stop`, `setVolume`, `setMuted`, `currentPath`, `isPlaying`, `volume`, `isMuted`, `progress`, `outputDevice`, `outputDevices()` and `setOutputDevice` (throws `AudioDeviceException`). Mute is separate from volume, so unmuting restores the previous level. `AudioEngine.disabled()` builds an engine without output for tests. The engine is created in `main` by `AudioEngine.start(outputDevice: ..)`, after the preferences load, and passed to `SoundpadApp`.
    - `scanner`: all filesystem reads, asynchronous. `scanLibrary` returns the categories, or `null` when the library folder cannot be read (the app then keeps its current library). The app replaces its library only when `sameLibrary` says it differs.
    - `ui`: stateless layout math and painting helpers (`calculateComfortableSide`, `fitSquareToWidth`, `formatDuration`, `formatPosition`, `progressFraction`, `padColors`, `paintWave` / `paintPlayIcon` / `paintStopIcon`, `WaveIcon`, constants such as `padSpacing`).
    - `pad` / `panels`: widgets that render the state they are given and report intent through callbacks. They never touch the engine or the disk themselves (except `VolumeControls`, which calls `setVolume` / `setMuted`).
    - `theme`: the `Palette` of each theme (`Palette.dark`, `Palette.light`), `radius` / `radiusCard`, `semibold(size)` and `buildTheme(brightness)`. Read colors with `Palette.of(context)`.
    - `i18n`: language selection only. `availableLocales()` lists the shipped locales (fallback first), `nativeName` reads each one's `languageName`, `detect` picks the first OS language with a locale (exact tag, then language code).
-   - `preferences`: reads and writes the language and theme. `Preferences.none()` never saves, for tests.
+   - `preferences`: reads and writes the language, theme and output device. `Preferences.none()` never saves, for tests.
    - `covers`: sets a cover from an image file or a URL (`setCoverFromFile`, `setCoverFromUrl` through `dart:io` `HttpClient`). The format comes from the first bytes (`sniffImageExtension`), never the name or `Content-Type`; covers are capped at `maxCoverBytes` (20 MB) and downloads at `downloadTimeout`. The new cover is written as `covers/<audio stem>.<ext>` and every other image with that stem there is removed. Failures throw `CoverException` with a `CoverProblem`, shown as `CoverError`.
    - `folders`: resolves the default library folder from the environment and `user-dirs.dirs` (pure `musicDirectory` / `parseMusicDir`, tested without I/O) and opens a folder with `explorer` / `open` / `xdg-open` (`openFolder`, which throws `ProcessException`).
-   - `settings`: `SettingsController` holds the language and theme and saves them through `Preferences` on every change; `SettingsPage` is the full-window route that edits them (theme: system / light / dark; language; the sounds folder, with an Open folder button whose failure shows under it, since the status bar is hidden behind the page). Both the app root and the page listen to the same controller, so an open page follows its own changes.
+   - `settings`: `SettingsController` holds the language and theme, switches the output device on the engine, and saves all three through `Preferences` on every change; `SettingsPage` is the full-window route that edits them (theme: system / light / dark; audio output, a menu of the connected devices read each time it opens, with its failure shown under it; language; the sounds folder, with an Open folder button whose failure shows under it, since the status bar is hidden behind the page). Both the app root and the page listen to the same controller, so an open page follows its own changes.
    - `app`: wires everything together. `SoundpadApp` owns the `SettingsController` and applies it to `MaterialApp`; `HomePage` holds the library, selection, search, status error and the sync timer.
 
 2. **UI Isolate**
@@ -137,7 +138,7 @@ windows/ linux/ macos/  # Platform runners (window title and size live here)
 
 ### 4.3 Filesystem & State Synchronization
 
-- **Saved preferences**: only the language (`language`, a locale tag such as `pt`) and theme (`theme`: `dark` / `light` / `system`) are persisted, through `shared_preferences`. They are read in `main` (`Preferences.load`) and written as soon as the user changes them. A saved value that no longer matches (e.g. a removed locale) is ignored. The window geometry is not saved.
+- **Saved preferences**: only the language (`language`, a locale tag such as `pt`) theme (`theme`: `dark` / `light` / `system`) and output device (`outputDevice`, the device name; absent for the system default) are persisted, through `shared_preferences`. They are read in `main` (`Preferences.load`) and written as soon as the user changes them. A saved value that no longer matches (e.g. a removed locale) is ignored; a saved output device that is not connected falls back to the system default for that run but stays saved. The window geometry is not saved.
 - **Graceful desynchronization**: files can be renamed, moved or deleted externally at any time.
 - Each sync pass rescans every category directory, so dead references disappear on the next pass. Images that fail to load fall back to the placeholder color (`errorBuilder`).
 - **Selection is tracked by name**: after a sync, the selected category is restored by name, never kept as a raw index that can drift when folders are added or removed.

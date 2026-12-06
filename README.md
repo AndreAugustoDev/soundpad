@@ -10,6 +10,7 @@ A simple soundboard for your desktop (Windows, Linux and macOS). Put your audio 
 - **Find any sound fast** with search across every category.
 - **See what's playing**, with the elapsed and total time.
 - **Volume and mute** controls. Unmuting brings back your previous volume.
+- **Pick the audio output**, including a virtual cable, to play sounds into calls and games as if they came from a microphone.
 - **Light and dark themes**, or follow your system's. Soundpad remembers your choice.
 - **English and Portuguese.** Soundpad starts in your system's language and can be switched in **Settings**. The language you pick is kept for next time.
 
@@ -44,6 +45,7 @@ Soundpad/
 | Add a picture    | Right-click its pad and choose **Choose image…** or **Image from URL…**.      |
 | Delete a sound   | Right-click its pad and choose **Delete file…**. You'll be asked to confirm. |
 | Open settings    | Click **Settings** at the bottom of the sidebar, or press `Ctrl+,` (`⌘,`).  |
+| Play into a mic  | Install a virtual cable such as VB-CABLE, pick **CABLE Input** in **Settings → Audio**, and choose **CABLE Output** as the microphone in your call or game. |
 | Change the theme | In **Settings**, pick System, Light or Dark.                                 |
 | Mute             | Click 🔊 / 🔇 next to the volume slider.                                       |
 
