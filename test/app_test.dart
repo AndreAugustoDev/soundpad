@@ -8,6 +8,7 @@ import 'package:soundpad/src/app.dart';
 import 'package:soundpad/src/audio.dart';
 import 'package:soundpad/src/pad.dart';
 import 'package:soundpad/src/preferences.dart';
+import 'package:soundpad/src/settings.dart';
 
 void main() {
   late Directory root;
@@ -73,6 +74,26 @@ void main() {
     await tester.tap(find.widgetWithText(CategoryRow, 'music'));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(SoundPad), findsOneWidget);
+
+    await unmount(tester);
+  });
+
+  testWidgets('opens the settings from the sidebar and the shortcut', (tester) async {
+    await pumpApp(tester);
+
+    await tester.tap(find.widgetWithText(TextButton, 'Settings'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsPage), findsOneWidget);
+    // Esc closes the page without reaching the main window's handler.
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsPage), findsNothing);
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.comma);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    expect(find.byType(SettingsPage), findsOneWidget);
 
     await unmount(tester);
   });

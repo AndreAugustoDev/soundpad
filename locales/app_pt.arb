@@ -4,13 +4,23 @@
 
   "topBarSearchHint": "Buscar em todos os sons",
   "topBarClearSearch": "Limpar busca",
-  "topBarLanguage": "Idioma",
-  "topBarSwitchToLight": "Mudar para o tema claro",
-  "topBarSwitchToDark": "Mudar para o tema escuro",
   "topBarMute": "Silenciar",
   "topBarUnmute": "Ativar som",
 
   "sidebarCategories": "Categorias",
+  "sidebarSettings": "Configurações",
+
+  "settingsTitle": "Configurações",
+  "settingsBack": "Voltar",
+  "settingsAppearance": "Aparência",
+  "settingsTheme": "Tema",
+  "settingsThemeSystem": "Sistema",
+  "settingsThemeLight": "Claro",
+  "settingsThemeDark": "Escuro",
+  "settingsLanguage": "Idioma",
+  "settingsLibrary": "Biblioteca",
+  "settingsSoundsFolder": "Pasta de sons",
+  "settingsSoundsFolderHint": "Cada subpasta é uma categoria, e cada arquivo de áudio dentro dela vira um pad.",
 
   "gridSearchResults": "Resultados da busca",
   "gridSoundCount": "{count, plural, =1{1 som} other{{count} sons}}",

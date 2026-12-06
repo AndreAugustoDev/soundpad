@@ -22,6 +22,7 @@ Use the module or area the change touches:
 | `scanner` | `lib/src/scanner.dart`: disk scanning, cover pairing |
 | `model` | `lib/src/model.dart`: `SoundItem`, `CategoryTab` |
 | `prefs` | `lib/src/preferences.dart`: saved language and theme |
+| `settings` | `lib/src/settings.dart`: the settings controller and page |
 | `main` | `lib/main.dart`: bootstrap, logging, media backend |
 | `windows` / `linux` / `macos` | The platform runners: window title, size, icons |
 | `deps` | Dependency changes in `pubspec.yaml` / `pubspec.lock` |

@@ -58,7 +58,7 @@ locales/           # app_<lang>.arb per language; app_en.arb is the template and
 lib/
 ├── main.dart      # Bootstrap: logging, audio output, saved preferences, sounds folder, runApp
 └── src/
-    ├── app.dart         # SoundpadApp (locale, theme mode) and HomePage: sync, PadActions, shortcuts, dialog
+    ├── app.dart         # SoundpadApp (applies the settings) and HomePage: sync, PadActions, shortcuts, dialog
     ├── audio.dart       # AudioEngine: SoLoud output, one track at a time, volume/mute, position ticks
     ├── i18n.dart        # Shipped locales, native names, OS language matching
     ├── model.dart       # Pure data: SoundItem, CategoryTab (value equality)
@@ -66,6 +66,7 @@ lib/
     ├── panels.dart      # Sidebar, SearchBox, VolumeControls, GridHeading, EmptyState, StatusBar, NowPlayingBar
     ├── preferences.dart # Saved language and theme
     ├── scanner.dart     # Async disk scan: category discovery, audio/cover pairing
+    ├── settings.dart    # SettingsController (language, theme, saved on change) and SettingsPage
     ├── theme.dart       # Palette (dark/light), radii, semibold(), buildTheme()
     └── ui.dart          # Layout math, formatting, padColors, drawn icons (wave, play, stop)
 test/              # Unit tests per module and a widget smoke test of the whole app
@@ -83,7 +84,8 @@ windows/ linux/ macos/  # Platform runners (window title and size live here)
    - `theme`: the `Palette` of each theme (`Palette.dark`, `Palette.light`), `radius` / `radiusCard`, `semibold(size)` and `buildTheme(brightness)`. Read colors with `Palette.of(context)`.
    - `i18n`: language selection only. `availableLocales()` lists the shipped locales (fallback first), `nativeName` reads each one's `languageName`, `detect` picks the first OS language with a locale (exact tag, then language code).
    - `preferences`: reads and writes the language and theme. `Preferences.none()` never saves, for tests.
-   - `app`: wires everything together. `SoundpadApp` holds the locale and theme mode; `HomePage` holds the library, selection, search, status error and the sync timer.
+   - `settings`: `SettingsController` holds the language and theme and saves them through `Preferences` on every change; `SettingsPage` is the full-window route that edits them (theme: system / light / dark; language; the sounds folder, read-only). Both the app root and the page listen to the same controller, so an open page follows its own changes.
+   - `app`: wires everything together. `SoundpadApp` owns the `SettingsController` and applies it to `MaterialApp`; `HomePage` holds the library, selection, search, status error and the sync timer.
 
 2. **UI Isolate**
    - **Never block the UI isolate.** Disk scanning uses async `Directory.list` and runs at most once at a time (`_syncing` guard), every `syncInterval` (500 ms). **List each directory exactly once** per pass and pair covers through an in-memory map. Never `stat` or list per file.
@@ -123,9 +125,9 @@ windows/ linux/ macos/  # Platform runners (window title and size live here)
 - **Clipping**: pads clip to their rounded rect (`ClipRRect`); the marquee clips to its box (`ClipRect`).
 - **Accessibility**: custom widgets wrap themselves in `Semantics(button: true, label: ..)` (plus `selected` where it applies) and show `SystemMouseCursors.click` when clickable. Icon-only buttons have a `tooltip`.
 - **Destructive actions require confirmation**: deleting a file goes through `AskDeleteAction` and the confirmation dialog. Never delete straight from a context menu.
-- **Keyboard shortcuts**: `Ctrl+F` (`⌘F` on macOS) focuses search, `Esc` clears the search or else stops playback. They are handled by `HomePage._onKey`, a `HardwareKeyboard` handler, so they work wherever the focus is (also after clicking a pad) and are ignored while a dialog or menu (another route) is open. Keep new shortcuts there.
+- **Keyboard shortcuts**: `Ctrl+F` (`⌘F` on macOS) focuses search, `Ctrl+,` (`⌘,`) opens the settings, `Esc` clears the search or else stops playback. They are handled by `HomePage._onKey`, a `HardwareKeyboard` handler, so they work wherever the focus is (also after clicking a pad) and are ignored while a dialog or menu (another route) is open. Keep new shortcuts there. The settings page is such a route: it closes itself on `Esc` through `CallbackShortcuts`.
 - **Search** filters by name across **all** categories; the sidebar then highlights no category, and clicking one clears the search.
-- **Internationalization**: never hardcode user-facing text. Add the message to `locales/app_en.arb` with an `@` description (and `placeholders` for variables) and to **every** other `locales/app_<lang>.arb`, then read it with `AppLocalizations.of(context).messageId`. Message IDs are camelCase and prefixed by area (`topBar`, `sidebar`, `grid`, `playback`, `delete`, `empty`, `errors`). Plurals use ICU syntax (`{count, plural, =1{..} other{..}}`). `test/i18n_test.dart` fails when a locale misses a message or uses different variables. Store errors unformatted (`StatusError`) so they follow language changes. Log messages stay in English.
+- **Internationalization**: never hardcode user-facing text. Add the message to `locales/app_en.arb` with an `@` description (and `placeholders` for variables) and to **every** other `locales/app_<lang>.arb`, then read it with `AppLocalizations.of(context).messageId`. Message IDs are camelCase and prefixed by area (`topBar`, `sidebar`, `settings`, `grid`, `playback`, `delete`, `empty`, `errors`). Plurals use ICU syntax (`{count, plural, =1{..} other{..}}`). `test/i18n_test.dart` fails when a locale misses a message or uses different variables. Store errors unformatted (`StatusError`) so they follow language changes. Log messages stay in English.
 
 ### 4.3 Filesystem & State Synchronization
 

@@ -12,12 +12,12 @@ import 'package:path/path.dart' as p;
 
 import '../l10n/app_localizations.dart';
 import 'audio.dart';
-import 'i18n.dart' as i18n;
 import 'model.dart';
 import 'pad.dart';
 import 'panels.dart';
 import 'preferences.dart';
 import 'scanner.dart';
+import 'settings.dart';
 import 'theme.dart';
 import 'ui.dart';
 
@@ -32,7 +32,10 @@ bool get _useMeta => defaultTargetPlatform == TargetPlatform.macOS;
 /// Focuses the search box.
 final SingleActivator searchShortcut = SingleActivator(LogicalKeyboardKey.keyF, control: !_useMeta, meta: _useMeta);
 
-/// Root widget: owns the interface language and theme, and saves them as soon as they change.
+/// Opens the settings page.
+final SingleActivator settingsShortcut = SingleActivator(LogicalKeyboardKey.comma, control: !_useMeta, meta: _useMeta);
+
+/// Root widget: applies the interface language and theme held by its [SettingsController].
 class SoundpadApp extends StatefulWidget {
   /// Creates the app reading its saved language and theme from [preferences] and its sounds from [soundsDir].
   const SoundpadApp({super.key, required this.preferences, required this.soundsDir, required this.audio});
@@ -51,48 +54,30 @@ class SoundpadApp extends StatefulWidget {
 }
 
 class _SoundpadAppState extends State<SoundpadApp> {
-  late Locale _locale;
-  late ThemeMode _themeMode;
+  late final SettingsController _settings = SettingsController.load(
+    widget.preferences,
+    WidgetsBinding.instance.platformDispatcher.locales,
+  );
 
   @override
-  void initState() {
-    super.initState();
-    // Saved preferences win; without them the language follows the system and the theme too.
-    final available = i18n.availableLocales();
-    _locale =
-        i18n.parseLocale(available, widget.preferences.language) ??
-        i18n.detect(available, WidgetsBinding.instance.platformDispatcher.locales);
-    _themeMode = widget.preferences.themeMode ?? ThemeMode.system;
+  void dispose() {
+    _settings.dispose();
+    super.dispose();
   }
-
-  void _setLocale(Locale locale) {
-    setState(() => _locale = locale);
-    _save();
-  }
-
-  void _setThemeMode(ThemeMode mode) {
-    setState(() => _themeMode = mode);
-    _save();
-  }
-
-  void _save() => unawaited(widget.preferences.save(locale: _locale, themeMode: _themeMode));
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: 'Soundpad',
-    debugShowCheckedModeBanner: false,
-    locale: _locale,
-    supportedLocales: AppLocalizations.supportedLocales,
-    localizationsDelegates: AppLocalizations.localizationsDelegates,
-    theme: buildTheme(Brightness.light),
-    darkTheme: buildTheme(Brightness.dark),
-    themeMode: _themeMode,
-    home: HomePage(
-      audio: widget.audio,
-      soundsDir: widget.soundsDir,
-      locale: _locale,
-      onLocaleChanged: _setLocale,
-      onThemeModeChanged: _setThemeMode,
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _settings,
+    builder: (context, _) => MaterialApp(
+      title: 'Soundpad',
+      debugShowCheckedModeBanner: false,
+      locale: _settings.locale,
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      theme: buildTheme(Brightness.light),
+      darkTheme: buildTheme(Brightness.dark),
+      themeMode: _settings.themeMode,
+      home: HomePage(audio: widget.audio, soundsDir: widget.soundsDir, settings: _settings),
     ),
   );
 }
@@ -161,14 +146,7 @@ final class AskDeleteAction extends PadAction {
 /// The main window: sidebar, search row, pad grid and the bottom bars.
 class HomePage extends StatefulWidget {
   /// Creates the page for the library in [soundsDir].
-  const HomePage({
-    super.key,
-    required this.audio,
-    required this.soundsDir,
-    required this.locale,
-    required this.onLocaleChanged,
-    required this.onThemeModeChanged,
-  });
+  const HomePage({super.key, required this.audio, required this.soundsDir, required this.settings});
 
   /// Playback engine.
   final AudioEngine audio;
@@ -176,14 +154,8 @@ class HomePage extends StatefulWidget {
   /// Absolute path of the sounds library.
   final Directory soundsDir;
 
-  /// Active interface locale.
-  final Locale locale;
-
-  /// Called when the user picks a language.
-  final ValueChanged<Locale> onLocaleChanged;
-
-  /// Called when the user toggles the theme.
-  final ValueChanged<ThemeMode> onThemeModeChanged;
+  /// Language and theme, edited on the settings page.
+  final SettingsController settings;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -368,7 +340,8 @@ class _HomePageState extends State<HomePage> {
     if (action != null) await _apply(action);
   }
 
-  /// Global shortcuts: [searchShortcut] focuses search, `Esc` runs [_onEscape].
+  /// Global shortcuts: [searchShortcut] focuses search, [settingsShortcut] opens the settings, `Esc` runs
+  /// [_onEscape].
   ///
   /// A keyboard handler rather than `Shortcuts`, so the keys work wherever the focus is, including nowhere
   /// after a click on a pad. They are ignored while a dialog or menu (another route) is on top.
@@ -377,6 +350,10 @@ class _HomePageState extends State<HomePage> {
     final keyboard = HardwareKeyboard.instance;
     if (searchShortcut.accepts(event, keyboard)) {
       _searchFocus.requestFocus();
+      return true;
+    }
+    if (settingsShortcut.accepts(event, keyboard)) {
+      unawaited(_openSettings());
       return true;
     }
     if (const SingleActivator(LogicalKeyboardKey.escape).accepts(event, keyboard)) {
@@ -395,10 +372,12 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  void _toggleTheme() {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    widget.onThemeModeChanged(dark ? ThemeMode.light : ThemeMode.dark);
-  }
+  /// Shows the settings page over the main window until the user leaves it.
+  Future<void> _openSettings() => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => SettingsPage(settings: widget.settings, soundsDir: widget.soundsDir),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -422,9 +401,8 @@ class _HomePageState extends State<HomePage> {
                   setState(() => _selected = index);
                   _search.clear();
                 },
-                locale: widget.locale,
-                onLocaleChanged: widget.onLocaleChanged,
-                onToggleTheme: _toggleTheme,
+                onOpenSettings: () => unawaited(_openSettings()),
+                settingsShortcutLabel: _useMeta ? '⌘,' : 'Ctrl+,',
               ),
               Expanded(
                 child: Column(

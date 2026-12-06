@@ -9,7 +9,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../l10n/app_localizations.dart';
 import 'audio.dart';
-import 'i18n.dart' as i18n;
 import 'model.dart';
 import 'pad.dart';
 import 'theme.dart';
@@ -21,7 +20,7 @@ const double sidebarWidth = 204;
 /// Height of the search box.
 const double _searchHeight = 34;
 
-/// Left sidebar: app title, category list, and the language picker and theme toggle at the bottom.
+/// Left sidebar: app title, category list, and the settings button at the bottom.
 class Sidebar extends StatelessWidget {
   /// Creates the sidebar listing [categories], with [selected] highlighted unless [searching].
   const Sidebar({
@@ -30,9 +29,8 @@ class Sidebar extends StatelessWidget {
     required this.selected,
     required this.searching,
     required this.onSelect,
-    required this.locale,
-    required this.onLocaleChanged,
-    required this.onToggleTheme,
+    required this.onOpenSettings,
+    required this.settingsShortcutLabel,
   });
 
   /// Categories to list.
@@ -47,14 +45,11 @@ class Sidebar extends StatelessWidget {
   /// Called with the index of a clicked category.
   final ValueChanged<int> onSelect;
 
-  /// Active interface locale.
-  final Locale locale;
+  /// Called when the user clicks the settings button.
+  final VoidCallback onOpenSettings;
 
-  /// Called when the user picks a language.
-  final ValueChanged<Locale> onLocaleChanged;
-
-  /// Called when the user clicks the theme toggle.
-  final VoidCallback onToggleTheme;
+  /// Shortcut that opens the settings, shown in the button's tooltip, e.g. `Ctrl+,`.
+  final String settingsShortcutLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -101,78 +96,22 @@ class Sidebar extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          _Preferences(locale: locale, onLocaleChanged: onLocaleChanged, onToggleTheme: onToggleTheme),
-        ],
-      ),
-    );
-  }
-}
-
-/// Language picker and theme toggle at the bottom of the sidebar.
-class _Preferences extends StatelessWidget {
-  const _Preferences({required this.locale, required this.onLocaleChanged, required this.onToggleTheme});
-
-  final Locale locale;
-  final ValueChanged<Locale> onLocaleChanged;
-  final VoidCallback onToggleTheme;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = Palette.of(context);
-    final l10n = AppLocalizations.of(context);
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    const side = 30.0;
-
-    return Row(
-      children: [
-        Expanded(
-          child: Tooltip(
-            message: l10n.topBarLanguage,
-            child: PopupMenuButton<Locale>(
-              initialValue: locale,
-              onSelected: onLocaleChanged,
-              tooltip: '',
-              position: PopupMenuPosition.over,
-              itemBuilder: (context) => [
-                for (final option in i18n.availableLocales())
-                  CheckedPopupMenuItem(value: option, checked: option == locale, child: Text(i18n.nativeName(option))),
-              ],
-              child: Container(
-                height: side,
+          Tooltip(
+            message: '${l10n.sidebarSettings} ($settingsShortcutLabel)',
+            child: TextButton.icon(
+              onPressed: onOpenSettings,
+              icon: const Icon(Icons.settings_outlined, size: 16),
+              label: Text(l10n.sidebarSettings),
+              style: TextButton.styleFrom(
+                alignment: AlignmentDirectional.centerStart,
+                foregroundColor: palette.textMuted,
                 padding: const EdgeInsets.symmetric(horizontal: 10),
-                decoration: BoxDecoration(color: palette.surface, borderRadius: BorderRadius.circular(radius)),
-                child: Row(
-                  children: [
-                    Icon(Icons.language, size: 15, color: palette.textMuted),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        i18n.nativeName(locale),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 13, color: palette.text),
-                      ),
-                    ),
-                    Icon(Icons.expand_more, size: 16, color: palette.textMuted),
-                  ],
-                ),
+                minimumSize: const Size.fromHeight(32),
               ),
             ),
           ),
-        ),
-        const SizedBox(width: 8),
-        SizedBox.square(
-          dimension: side,
-          child: IconButton(
-            onPressed: onToggleTheme,
-            tooltip: dark ? l10n.topBarSwitchToLight : l10n.topBarSwitchToDark,
-            padding: EdgeInsets.zero,
-            iconSize: 16,
-            style: IconButton.styleFrom(backgroundColor: palette.surface, hoverColor: palette.surfaceHover),
-            icon: Icon(dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined),
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
