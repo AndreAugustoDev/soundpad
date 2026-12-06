@@ -6,15 +6,15 @@ This guide is for building Soundpad from source and working on its code. For wha
 
 - [Flutter](https://docs.flutter.dev/get-started/install) 3.50 or newer, stable channel (Dart 3.14).
 - **Windows**: Visual Studio 2022 or newer with the **Desktop development with C++** workload.
-- **Linux**: the usual Flutter desktop packages plus libmpv for audio, e.g. on Debian / Ubuntu:
+- **Linux**: the usual Flutter desktop packages, e.g. on Debian / Ubuntu:
 
   ```bash
-  sudo apt-get install clang cmake ninja-build pkg-config libgtk-3-dev libmpv-dev
+  sudo apt-get install clang cmake ninja-build pkg-config libgtk-3-dev
   ```
 
 - **macOS**: Xcode and CocoaPods.
 
-`flutter doctor` tells you what is missing. The first build downloads libmpv for [media_kit](https://pub.dev/packages/media_kit) on Windows and macOS.
+`flutter doctor` tells you what is missing. The first build compiles the audio engine of [flutter_soloud](https://pub.dev/packages/flutter_soloud) and takes a few minutes; no audio library has to be installed.
 
 Optionally, install [Task](https://taskfile.dev/installation/) (`winget install Task.Task`, `brew install go-task`, or your distribution's package) for the shortcuts in `Taskfile.yml`:
 
@@ -100,7 +100,7 @@ test/               # Unit and widget tests
 windows/ linux/ macos/   # Platform runners (window title and size)
 ```
 
-Architecture, verified API notes for Flutter 3.50 and media_kit 1.2, and code rules are in [AGENTS.md](AGENTS.md).
+Architecture, verified API notes for Flutter 3.50 and flutter_soloud 5.5, and code rules are in [AGENTS.md](AGENTS.md).
 
 ## Commits
 

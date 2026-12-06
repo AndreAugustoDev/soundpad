@@ -11,7 +11,7 @@ This document establishes architectural standards, development rules, and operat
 - Supported audio: `mp3`, `wav`, `ogg`, `flac`. Supported covers: `png`, `jpg`, `jpeg`, `webp`.
 - The library is re-synchronized with disk every 500 ms, so files added, renamed or deleted externally show up without a restart.
 - `sounds/` is resolved relative to the working directory and made absolute once at startup (`p.absolute`). Run the app from the repository root.
-- Targets: Windows, Linux and macOS desktop. There is no web or mobile target (the app needs `dart:io` and libmpv).
+- Targets: Windows, Linux and macOS desktop. There is no web or mobile target (the app needs `dart:io`).
 
 ---
 
@@ -23,8 +23,7 @@ This document establishes architectural standards, development rules, and operat
 | Package              | Version | Role                                                    |
 | -------------------- | ------- | ------------------------------------------------------- |
 | `material_ui`        | 1.12    | Material widgets, themes and `GlobalMaterialLocalizations` |
-| `media_kit`          | 1.2     | Audio playback through libmpv                            |
-| `media_kit_libs_audio` | 1.0   | Bundles libmpv (audio only) on Windows and macOS; Linux uses the system `libmpv` |
+| `flutter_soloud`     | 5.5     | Audio playback through SoLoud and miniaudio, built from source by Dart build hooks; decodes MP3, WAV, OGG and FLAC itself, with no system library |
 | `shared_preferences` | 2.5     | Saved language and theme                                 |
 | `intl`               | 0.20    | Plurals and formatting for the generated localizations  |
 | `logging`            | 1.3     | Structured logging                                      |
@@ -38,10 +37,11 @@ This document establishes architectural standards, development rules, and operat
   - Localizations: the generated `AppLocalizations.localizationsDelegates` already includes `GlobalMaterialLocalizations.delegates` from `material_ui`. Do not add `flutter_localizations` as a dependency.
   - Theme extensions: app colors are a `ThemeExtension<Palette>` registered in `ThemeData.extensions`.
   - Colors: `Color.withValues(alpha: ..)` (not the deprecated `withOpacity`). Build hashed colors with `HSVColor`, which works on sRGB components.
-- **media_kit 1.2**
-  - Call `MediaKit.ensureInitialized()` in `main` before creating a `Player`.
-  - `Player()` → `open(Media(path))` plays at once; `stop()`; `setVolume(0..100)` (the engine stores `0.0..1.0` and multiplies).
-  - State: `player.state.position` / `player.state.duration` (`Duration.zero` while unknown). Completion: `player.stream.completed` emits `true`. Errors: `player.stream.error`.
+- **flutter_soloud 5.5**
+  - `SoLoud.instance.init()` is asynchronous: `AudioEngine.start()` awaits it in `main`, and a failure leaves the engine disabled instead of crashing. Every other call throws `SoLoudNotInitializedException` before `init`.
+  - `loadFile(path, mode: LoadMode.disk)` → `AudioSource`, streamed from disk so long files start at once (`LoadMode.memory` decodes the whole file first). `play(source)` → `SoundHandle`. `disposeSource(source)` stops its voices and frees it; `deinit()` frees everything.
+  - `setGlobalVolume(0.0..1.0)` drives volume and mute. `getPosition(handle)` / `getLength(source)` give the position (`Duration.zero` while unknown); check `getIsValidVoiceHandle(handle)` first. Completion: `source.allInstancesFinished` emits when its last voice ends.
+  - Loads are asynchronous, so `AudioEngine` bumps a generation counter on every `play` and `stop` and drops a source that finishes loading late.
 - **shared_preferences 2.5**: use `SharedPreferencesWithCache.create(cacheOptions: SharedPreferencesWithCacheOptions(allowList: {..}))`, not the legacy `SharedPreferences.getInstance()`.
 - **App icon**: `assets/icon/soundpad.svg` is the source. `task icons` renders it to `assets/icon/soundpad.png` and `soundpad_macos.png` (Apple's grid: the shape fills 824 of 1024 pixels), then `icons_launcher` makes `windows/runner/resources/app_icon.ico` and the macOS `AppIcon.appiconset` from them. Linux has no generated icon: `linux/CMakeLists.txt` installs `soundpad.png` in the bundle's `data/` and `my_application.cc` sets it as the window icon (`icons_launcher`'s Linux target is for Snap, which is not used). Never edit the generated files by hand.
 - **Window**: title, initial size (960×640) and minimum size (600×400) are set in the platform runners (`windows/runner/main.cpp` + `WM_GETMINMAXINFO` in `win32_window.cpp`, `linux/runner/my_application.cc`, `macos/Runner/MainFlutterWindow.swift`). No window plugin is used.
@@ -56,10 +56,10 @@ assets/icon/       # soundpad.svg: the app icon source, rendered by `task icons`
 l10n.yaml          # gen-l10n settings: locales/*.arb → lib/l10n/ (generated, ignored by git)
 locales/           # app_<lang>.arb per language; app_en.arb is the template and fallback
 lib/
-├── main.dart      # Bootstrap: logging, MediaKit, saved preferences, sounds folder, runApp
+├── main.dart      # Bootstrap: logging, audio output, saved preferences, sounds folder, runApp
 └── src/
     ├── app.dart         # SoundpadApp (locale, theme mode) and HomePage: sync, PadActions, shortcuts, dialog
-    ├── audio.dart       # AudioEngine: the single Player, volume/mute, position ticks
+    ├── audio.dart       # AudioEngine: SoLoud output, one track at a time, volume/mute, position ticks
     ├── i18n.dart        # Shipped locales, native names, OS language matching
     ├── model.dart       # Pure data: SoundItem, CategoryTab (value equality)
     ├── pad.dart         # Custom-painted widgets: SoundPad, Marquee, CategoryRow
@@ -76,7 +76,7 @@ windows/ linux/ macos/  # Platform runners (window title and size live here)
 
 1. **Separation of Concerns**
    - `model`: pure domain data. Must not import Flutter, audio or I/O packages.
-   - `audio`: owns the single `Player`. Exposes `play`, `stop`, `setVolume`, `setMuted`, `currentPath`, `isPlaying`, `volume`, `isMuted` and `progress`. Mute is separate from volume, so unmuting restores the previous level. `AudioEngine.disabled()` builds an engine without a player for tests. The engine is created in `main` and passed to `SoundpadApp`.
+   - `audio`: owns the SoLoud output and plays one track at a time. Exposes `play`, `stop`, `setVolume`, `setMuted`, `currentPath`, `isPlaying`, `volume`, `isMuted` and `progress`. Mute is separate from volume, so unmuting restores the previous level. `AudioEngine.disabled()` builds an engine without output for tests. The engine is created in `main` by `AudioEngine.start()` and passed to `SoundpadApp`.
    - `scanner`: all filesystem reads, asynchronous. `scanLibrary` returns the categories, or `null` when `sounds/` cannot be read (the app then keeps its current library). The app replaces its library only when `sameLibrary` says it differs.
    - `ui`: stateless layout math and painting helpers (`calculateComfortableSide`, `fitSquareToWidth`, `formatDuration`, `formatPosition`, `progressFraction`, `padColors`, `paintWave` / `paintPlayIcon` / `paintStopIcon`, `WaveIcon`, constants such as `padSpacing`).
    - `pad` / `panels`: widgets that render the state they are given and report intent through callbacks. They never touch the engine or the disk themselves (except `VolumeControls`, which calls `setVolume` / `setMuted`).
@@ -140,8 +140,8 @@ windows/ linux/ macos/  # Platform runners (window title and size live here)
 
 ## 5. Build & Tooling
 
-- **Windows** builds need Visual Studio 2022 or newer with the "Desktop development with C++" workload. **Linux** builds need GTK 3 development files and `libmpv-dev` (runtime: `libmpv2`). **macOS** builds need Xcode.
-- The first build downloads libmpv for media_kit (Windows, macOS).
+- **Windows** builds need Visual Studio 2022 or newer with the "Desktop development with C++" workload. **Linux** builds need GTK 3 development files. **macOS** builds need Xcode.
+- The first build compiles SoLoud and its decoders through `flutter_soloud`'s build hook, which takes a few minutes; later builds reuse them. The app needs no audio library installed on the system.
 - `Taskfile.yml` holds command shortcuts ([Task](https://taskfile.dev)): `task dev [TARGET=..]` (`flutter run` with hot reload), `task check` (format, analyze, test), `task release [TARGET=windows|linux|macos]` (optimized, obfuscated release with its symbols in `build/symbols`), `task icons` (renders `assets/icon/soundpad.svg` and runs `icons_launcher`; needs Inkscape) and `task clean`. Keep it in sync when these commands change. Task runs commands through its built-in `sh` interpreter on every system, so write them in POSIX shell syntax.
 - `lib/l10n/` is generated from `locales/` by `flutter pub get` (`generate: true`) and is not committed. Run `flutter gen-l10n` after editing an ARB file if the IDE does not.
 - `sounds/` holds local, third-party audio. Do not add new media to version control without the maintainer's approval.
