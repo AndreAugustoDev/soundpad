@@ -1,4 +1,4 @@
-/// Stateless panels of the main window: sidebar, search row, volume, grid heading, empty states and the
+/// Stateless panels of the main window: sidebar, search row, volume, empty states and the
 /// bottom bars. They render state they are given and report user intent through callbacks.
 library;
 
@@ -218,45 +218,6 @@ class VolumeControls extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// Title above the grid: the category name (or "Search results") and the sound count.
-class GridHeading extends StatelessWidget {
-  /// Creates the heading [title] followed by the number of sounds, [count].
-  const GridHeading({super.key, required this.title, required this.count});
-
-  /// Category name or search heading.
-  final String title;
-
-  /// Number of pads shown.
-  final int count;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = Palette.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(top: 14, bottom: 10),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
-        children: [
-          Flexible(
-            child: Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: semibold(20, color: palette.text),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            AppLocalizations.of(context).gridSoundCount(count),
-            style: TextStyle(fontSize: 12, color: palette.textMuted),
-          ),
-        ],
-      ),
     );
   }
 }

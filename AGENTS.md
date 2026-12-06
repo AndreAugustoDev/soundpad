@@ -68,7 +68,7 @@ lib/
     ├── i18n.dart        # Shipped locales, native names, OS language matching
     ├── model.dart       # Pure data: SoundItem, CategoryTab (value equality)
     ├── pad.dart         # Custom-painted widgets: SoundPad, Marquee, CategoryRow
-    ├── panels.dart      # Sidebar, SearchBox, VolumeControls, GridHeading, EmptyState, StatusBar, NowPlayingBar
+    ├── panels.dart      # Sidebar, SearchBox, VolumeControls, EmptyState, StatusBar, NowPlayingBar
     ├── preferences.dart # Saved language, theme and output device
     ├── rename.dart      # Renaming a sound: name rules, moving the audio file and its covers
     ├── scanner.dart     # Async disk scan: category discovery, audio/cover pairing
@@ -136,7 +136,7 @@ windows/ linux/ macos/  # Platform runners (window title and size live here)
 - **Destructive actions require confirmation**: deleting a file goes through `AskDeleteAction` and the confirmation dialog. Never delete straight from a context menu.
 - **Keyboard shortcuts**: `Ctrl+F` (`⌘F` on macOS) focuses search, `Ctrl+,` (`⌘,`) opens the settings, `Esc` clears the search or else stops playback. They are handled by `HomePage._onKey`, a `HardwareKeyboard` handler, so they work wherever the focus is (also after clicking a pad) and are ignored while a dialog or menu (another route) is open. Keep new shortcuts there. The settings page is such a route: it closes itself on `Esc` through `CallbackShortcuts`.
 - **Search** filters by name across **all** categories; the sidebar then highlights no category, and clicking one clears the search.
-- **Internationalization**: never hardcode user-facing text. Add the message to `locales/app_en.arb` with an `@` description (and `placeholders` for variables) and to **every** other `locales/app_<lang>.arb`, then read it with `AppLocalizations.of(context).messageId`. Message IDs are camelCase and prefixed by area (`topBar`, `sidebar`, `settings`, `grid`, `playback`, `rename`, `cover`, `delete`, `empty`, `errors`). Plurals use ICU syntax (`{count, plural, =1{..} other{..}}`). `test/i18n_test.dart` fails when a locale misses a message or uses different variables. Store errors unformatted (`StatusError`) so they follow language changes. Log messages stay in English.
+- **Internationalization**: never hardcode user-facing text. Add the message to `locales/app_en.arb` with an `@` description (and `placeholders` for variables) and to **every** other `locales/app_<lang>.arb`, then read it with `AppLocalizations.of(context).messageId`. Message IDs are camelCase and prefixed by area (`topBar`, `sidebar`, `settings`, `playback`, `rename`, `cover`, `delete`, `empty`, `errors`). Plurals use ICU syntax (`{count, plural, =1{..} other{..}}`). `test/i18n_test.dart` fails when a locale misses a message or uses different variables. Store errors unformatted (`StatusError`) so they follow language changes. Log messages stay in English.
 
 ### 4.3 Filesystem & State Synchronization
 

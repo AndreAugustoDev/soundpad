@@ -26,6 +26,9 @@ import 'ui.dart';
 
 final Logger _log = Logger('app');
 
+/// Space between the search row and the pads.
+const double _gridTopGap = 12;
+
 /// How often the library is compared with the disk.
 const Duration syncInterval = Duration(milliseconds: 500);
 
@@ -573,7 +576,7 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  /// The grid heading and pads, or an empty-state message.
+  /// The pads, or an empty-state message.
   Widget _buildGrid(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final palette = Palette.of(context);
@@ -594,20 +597,16 @@ class _HomePageState extends State<HomePage> {
     }
 
     final sounds = _visibleSounds();
-    final title = _query.isEmpty ? _categories[_selected].name : l10n.gridSearchResults;
-    final heading = GridHeading(title: title, count: sounds.length);
 
     if (sounds.isEmpty) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          heading,
-          Center(
-            child: _query.isEmpty
-                ? EmptyState(title: l10n.emptyFolderTitle, body: l10n.emptyFolderBody)
-                : EmptyState(title: l10n.emptyNoMatchesTitle, body: l10n.emptyNoMatchesBody(_query)),
-          ),
-        ],
+      return Align(
+        alignment: Alignment.topCenter,
+        child: Padding(
+          padding: const EdgeInsets.only(top: _gridTopGap),
+          child: _query.isEmpty
+              ? EmptyState(title: l10n.emptyFolderTitle, body: l10n.emptyFolderBody)
+              : EmptyState(title: l10n.emptyNoMatchesTitle, body: l10n.emptyNoMatchesBody(_query)),
+        ),
       );
     }
 
@@ -621,13 +620,12 @@ class _HomePageState extends State<HomePage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        heading,
         Expanded(
           child: LayoutBuilder(
             builder: (context, constraints) {
               final fit = fitSquareToWidth(preferred, constraints.maxWidth);
               return GridView.builder(
-                padding: const EdgeInsets.only(bottom: 16),
+                padding: const EdgeInsets.only(top: _gridTopGap, bottom: 16),
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: fit.columns,
                   mainAxisSpacing: padSpacing,

@@ -50,14 +50,6 @@
   "settingsSoundsFolderHint": "Each subfolder is a category, and every audio file inside it becomes a pad.",
   "@settingsSoundsFolderHint": { "description": "Explanation under the sounds folder path." },
 
-  "gridSearchResults": "Search results",
-  "@gridSearchResults": { "description": "Grid heading while searching." },
-  "gridSoundCount": "{count, plural, =1{1 sound} other{{count} sounds}}",
-  "@gridSoundCount": {
-    "description": "Number of pads shown in the grid.",
-    "placeholders": { "count": { "type": "int" } }
-  },
-
   "playbackPlay": "Play",
   "@playbackPlay": { "description": "Context menu entry that plays a pad." },
   "playbackStop": "Stop",

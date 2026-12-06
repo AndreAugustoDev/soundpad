@@ -52,12 +52,10 @@ void main() {
     expect(find.widgetWithText(CategoryRow, 'memes'), findsOneWidget);
     expect(find.widgetWithText(CategoryRow, 'music'), findsOneWidget);
     expect(find.byType(SoundPad), findsNWidgets(2));
-    expect(find.text('2 sounds'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), 'intro');
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(SoundPad), findsOneWidget);
-    expect(find.text('Search results'), findsOneWidget);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pump(const Duration(milliseconds: 300));

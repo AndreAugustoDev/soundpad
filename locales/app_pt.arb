@@ -27,9 +27,6 @@
   "settingsOpenFolder": "Abrir pasta",
   "settingsSoundsFolderHint": "Cada subpasta é uma categoria, e cada arquivo de áudio dentro dela vira um pad.",
 
-  "gridSearchResults": "Resultados da busca",
-  "gridSoundCount": "{count, plural, =1{1 som} other{{count} sons}}",
-
   "playbackPlay": "Tocar",
   "playbackStop": "Parar",
   "playbackStopHint": "Parar (Esc)",

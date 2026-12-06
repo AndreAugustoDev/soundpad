@@ -46,8 +46,6 @@ void main() {
     for (final locale in AppLocalizations.supportedLocales) {
       final l10n = lookupAppLocalizations(locale);
       expect(l10n.deleteBody('horn.mp3'), contains('"horn.mp3"'));
-      expect(l10n.gridSoundCount(1), startsWith('1 '));
-      expect(l10n.gridSoundCount(3), startsWith('3 '));
     }
   });
 
