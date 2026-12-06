@@ -42,6 +42,8 @@ class SoundPad extends StatefulWidget {
     required this.onTap,
     required this.onContextMenu,
     this.coverRevision = 0,
+    this.shortcut,
+    this.shortcutFailed = false,
   });
 
   /// The sound this pad plays.
@@ -64,6 +66,12 @@ class SoundPad extends StatefulWidget {
 
   /// Changes when the app replaces covers, so the image reloads even if its path stayed the same.
   final int coverRevision;
+
+  /// The keyboard shortcut bound to the sound, shown in a corner; `null` when it has none.
+  final String? shortcut;
+
+  /// Whether the system refused [shortcut], so pressing it does nothing.
+  final bool shortcutFailed;
 
   @override
   State<SoundPad> createState() => _SoundPadState();
@@ -197,6 +205,16 @@ class _SoundPadState extends State<SoundPad> {
                             },
                           ),
                         ),
+                      if (widget.shortcut case final shortcut?)
+                        Positioned(
+                          top: 6,
+                          right: 6,
+                          left: 6,
+                          child: Align(
+                            alignment: Alignment.topRight,
+                            child: _ShortcutChip(label: shortcut, failed: widget.shortcutFailed, onCover: hasCover),
+                          ),
+                        ),
                       IgnorePointer(
                         child: DecoratedBox(
                           decoration: BoxDecoration(borderRadius: borderRadius, border: border),
@@ -207,6 +225,42 @@ class _SoundPadState extends State<SoundPad> {
                 ),
               );
             },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The keys of a pad's shortcut, in a small rounded label; struck through in the danger color when the system
+/// refused them.
+class _ShortcutChip extends StatelessWidget {
+  const _ShortcutChip({required this.label, required this.failed, required this.onCover});
+
+  final String label;
+  final bool failed;
+  final bool onCover;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Palette.of(context);
+    final color = failed ? palette.danger : (onCover ? Colors.white : palette.textMuted);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: onCover ? Colors.black.withValues(alpha: 150 / 255) : palette.panel.withValues(alpha: 0.85),
+        borderRadius: BorderRadius.circular(radius),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 11,
+            color: color,
+            decoration: failed ? TextDecoration.lineThrough : null,
+            decorationColor: color,
           ),
         ),
       ),

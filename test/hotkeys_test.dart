@@ -1,0 +1,153 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
+import 'package:soundpad/src/hotkeys.dart';
+
+/// Records what is registered and refuses the shortcuts in [taken].
+class FakeRegistrar implements HotkeyRegistrar {
+  final Map<String, (Shortcut, VoidCallback)> registered = {};
+  final Set<Shortcut> taken = {};
+
+  @override
+  Future<void> register(String id, Shortcut shortcut, VoidCallback onPressed) async {
+    if (taken.contains(shortcut)) throw const HotkeyUnavailableException('in use');
+    registered[id] = (shortcut, onPressed);
+  }
+
+  @override
+  Future<void> unregisterAll() async => registered.clear();
+}
+
+void main() {
+  const ctrlAltK = Shortcut('K', ctrl: true, alt: true);
+
+  test('reads and writes combinations', () {
+    expect(Shortcut.parse('Ctrl+Alt+K'), ctrlAltK);
+    expect(Shortcut.parse(' alt + control + k '), ctrlAltK);
+    expect(Shortcut.parse('Ctrl+Alt+k')?.text, 'Ctrl+Alt+K');
+    expect(Shortcut.parse('Win+Shift+F9'), const Shortcut('F9', shift: true, meta: true));
+    expect(Shortcut.parse('num5'), const Shortcut('Num5'));
+    expect(Shortcut.parse('Ctrl++'), isNull);
+    expect(Shortcut.parse('Ctrl+-'), const Shortcut('-', ctrl: true));
+    expect(Shortcut.parse('Ctrl+PageUp'), const Shortcut('pageup', ctrl: true));
+    expect(Shortcut.parse('Ctrl+1'), const Shortcut('1', ctrl: true));
+    for (final text in ['', 'Ctrl+', 'Ctrl', 'Hyper+K', 'Ctrl+Nope', 'K+Ctrl', 'Ctrl+ArrowUp']) {
+      expect(Shortcut.parse(text), isNull, reason: text);
+    }
+
+    expect(ctrlAltK.text, 'Ctrl+Alt+K');
+    expect(const Shortcut('Space', meta: true).text, 'Meta+Space');
+    expect(const Shortcut('Space', meta: true).label(TargetPlatform.windows), 'Win+Space');
+  });
+
+  test('names keys as nativeapi does', () {
+    expect(keyNameOf(LogicalKeyboardKey.keyA), 'A');
+    expect(keyNameOf(LogicalKeyboardKey.digit1), '1');
+    expect(keyNameOf(LogicalKeyboardKey.f13), 'F13');
+    expect(keyNameOf(LogicalKeyboardKey.space), 'Space');
+    expect(keyNameOf(LogicalKeyboardKey.arrowUp), 'Up');
+    expect(keyNameOf(LogicalKeyboardKey.pageDown), 'PageDown');
+    expect(keyNameOf(LogicalKeyboardKey.numpad5), 'Num5');
+    expect(keyNameOf(LogicalKeyboardKey.numpadAdd), 'NumAdd');
+    expect(keyNameOf(LogicalKeyboardKey.numpadSubtract), 'NumSub');
+    expect(keyNameOf(LogicalKeyboardKey.numpadDecimal), 'NumDec');
+    expect(keyNameOf(LogicalKeyboardKey.minus), '-');
+    expect(keyNameOf(LogicalKeyboardKey.escape), 'Escape');
+    expect(keyNameOf(LogicalKeyboardKey.shiftLeft), isNull);
+    expect(keyNameOf(LogicalKeyboardKey.controlRight), isNull);
+  });
+
+  test('only keys that mean nothing elsewhere go without a modifier', () {
+    expect(const Shortcut('A').isAllowed, isFalse);
+    expect(const Shortcut('Space').isAllowed, isFalse);
+    expect(const Shortcut('A', shift: true).isAllowed, isTrue);
+    expect(const Shortcut('F13').isAllowed, isTrue);
+    expect(const Shortcut('Num0').isAllowed, isTrue);
+    expect(const Shortcut('NumEnter').isAllowed, isTrue);
+    expect(const Shortcut('Up').isAllowed, isFalse);
+  });
+
+  test('the file round-trips and skips what it cannot read', () {
+    final bindings = {
+      'memes/a: b #1.mp3': ctrlAltK,
+      'memes/horn.mp3': const Shortcut('F6'),
+      r'odd #"x"/quo"te\.wav': const Shortcut('F5'),
+    };
+    final written = writeShortcutsFile(bindings);
+    expect(written, startsWith('#'));
+    expect(written, contains('"memes":\n  "a: b #1.mp3": Ctrl+Alt+K\n  "horn.mp3": F6\n'));
+    expect(parseShortcutsFile(written), bindings);
+
+    final invalid = <String>[];
+    final parsed = parseShortcutsFile(
+      'tab:\n  a.mp3: Ctrl+Q\n  b.mp3: Ctrl+Nope\n  c.mp3: 3\nflat.mp3: F1\n',
+      onInvalid: invalid.add,
+    );
+    expect(parsed, {'tab/a.mp3': const Shortcut('Q', ctrl: true)});
+    expect(invalid, hasLength(3));
+    expect(parseShortcutsFile(''), isEmpty);
+    expect(parseShortcutsFile('[a, b]', onInvalid: invalid.add), isEmpty);
+    expect(parseShortcutsFile('a: [', onInvalid: invalid.add), isEmpty);
+  });
+
+  group('HotkeyBindings', () {
+    late Directory library;
+    late FakeRegistrar registrar;
+    late List<String> pressed;
+    late HotkeyBindings bindings;
+
+    setUp(() async {
+      library = await Directory.systemTemp.createTemp('soundpad_hotkeys_test_');
+      registrar = FakeRegistrar();
+      pressed = [];
+      bindings = HotkeyBindings(library: library.path, registrar: registrar, onPressed: pressed.add);
+    });
+    tearDown(() => library.delete(recursive: true));
+
+    String sound(String relative) => p.joinAll([library.path, ...relative.split('/')]);
+    File file() => File(p.join(library.path, shortcutsFileName));
+
+    test('binds, moves a taken shortcut, renames and unbinds, saving each time', () async {
+      await bindings.bind(sound('memes/horn.mp3'), ctrlAltK);
+      expect(bindings.shortcutOf(sound('memes/HORN.mp3')), ctrlAltK);
+      expect(parseShortcutsFile(await file().readAsString()), {'memes/horn.mp3': ctrlAltK});
+      registrar.registered.values.single.$2();
+      expect(pressed, ['memes/horn.mp3']);
+
+      await bindings.bind(sound('memes/bell.mp3'), ctrlAltK);
+      expect(bindings.bindings, {'memes/bell.mp3': ctrlAltK});
+
+      await bindings.move(sound('memes/bell.mp3'), sound('memes/gong.mp3'));
+      expect(bindings.ownerOf(ctrlAltK), 'memes/gong.mp3');
+
+      await bindings.bind(sound('memes/gong.mp3'), null);
+      expect(bindings.bindings, isEmpty);
+      expect(registrar.registered, isEmpty);
+      expect(parseShortcutsFile(await file().readAsString()), isEmpty);
+    });
+
+    test('picks up edits by hand and reports refused shortcuts', () async {
+      registrar.taken.add(const Shortcut('F1'));
+      await file().writeAsString('memes:\n  a.mp3: F1\n  b.mp3: F2\n');
+      await bindings.reload();
+      expect(bindings.bindings.keys, ['memes/a.mp3', 'memes/b.mp3']);
+      expect(bindings.failures.keys, ['memes/a.mp3']);
+      expect(registrar.registered.values.map((r) => r.$1), [const Shortcut('F2')]);
+
+      await file().delete();
+      await bindings.reload();
+      expect(bindings.bindings, isEmpty);
+      expect(bindings.failures, isEmpty);
+    });
+
+    test('pausing turns every shortcut off until resumed', () async {
+      await bindings.bind(sound('memes/horn.mp3'), ctrlAltK);
+      await bindings.pause();
+      expect(registrar.registered, isEmpty);
+      await bindings.resume();
+      expect(registrar.registered, hasLength(1));
+    });
+  });
+}

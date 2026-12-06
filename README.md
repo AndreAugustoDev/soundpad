@@ -6,6 +6,7 @@ A simple soundboard for your desktop (Windows, Linux and macOS). Put your audio 
 
 - **Your folders become categories.** Each folder inside your sounds folder is a category, and each audio file in it becomes a pad.
 - **Pads can have pictures.** Right-click a pad, choose **Set image…**, and paste an image's web address or click the folder to pick a file. Or put an image with the sound's name in the category's `covers` folder, like `memes/airhorn.mp3` and `memes/covers/airhorn.png`. Pads without one get their own color.
+- **Sounds can have keyboard shortcuts.** Right-click a pad, choose **Set shortcut…** and press the keys. The shortcut works in every app, even while Soundpad is in the background.
 - **Changes show up on their own.** Add, rename or delete files while the app is open; the pads update in a moment.
 - **Find any sound fast** with search across every category.
 - **See what's playing**, with the elapsed and total time.
@@ -27,13 +28,24 @@ Soundpad/
 │   ├── sad-trombone.ogg
 │   └── covers/
 │       └── airhorn.png
-└── music/
-    └── intro.flac
+├── music/
+│   └── intro.flac
+└── shortcuts.yml
 ```
 
 - Sounds go **inside a category folder**. Files placed directly in `Soundpad/`, or in folders inside a category, are not shown. The `covers` folder only holds pictures.
 - Supported sounds: **MP3, WAV, OGG, FLAC**.
 - Supported pictures: **PNG, JPG, JPEG, WEBP**, up to 20 MB.
+- `shortcuts.yml` holds the keyboard shortcuts, one block per category. The app writes it, and you can edit it by hand:
+
+  ```yaml
+  memes:
+    airhorn.mp3: Ctrl+Alt+1
+  music:
+    intro.flac: F9
+  ```
+
+  Use `Ctrl`, `Alt`, `Shift` or `Meta` (the Windows, Command or Super key) with one key, such as `A`, `1`, `F9`, `Num5`, `Space`, `Up` or `PageUp`. F1–F24 and the numeric keypad (`Num0`–`Num9`, `NumAdd`, ...) also work alone.
 
 ## How to use
 
@@ -44,6 +56,7 @@ Soundpad/
 | Search           | Press `Ctrl+F` (`⌘F` on macOS) and type. `Esc` clears the search.            |
 | Add a picture    | Right-click its pad, choose **Set image…**, then paste a URL or click the 📁.  |
 | Rename a sound   | Right-click its pad and click its name (the ✏️ next to it).                  |
+| Add a shortcut   | Right-click its pad, choose **Set shortcut…** and press the keys. Pressing them in any app plays the sound, or stops it if it is playing. A shortcut shown struck through on the pad is taken by another app. |
 | Delete a sound   | Right-click its pad and choose **Delete file…**. You'll be asked to confirm. |
 | Open settings    | Click **Settings** at the bottom of the sidebar, or press `Ctrl+,` (`⌘,`).  |
 | Play into a mic  | Install a virtual cable such as VB-CABLE, pick **CABLE Input** in **Settings → Audio**, and choose **CABLE Output** as the microphone in your call or game. |

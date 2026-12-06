@@ -9,8 +9,10 @@ This guide is for building Soundpad from source and working on its code. For wha
 - **Linux**: the usual Flutter desktop packages, e.g. on Debian / Ubuntu:
 
   ```bash
-  sudo apt-get install clang cmake ninja-build pkg-config libgtk-3-dev
+  sudo apt-get install clang cmake ninja-build pkg-config libgtk-3-dev libx11-dev libxi-dev
   ```
+
+  The X11 and XInput files are for the system-wide shortcuts ([nativeapi](https://pub.dev/packages/nativeapi)), whose native code is built with the app.
 
 - **macOS**: Xcode and CocoaPods.
 

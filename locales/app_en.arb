@@ -72,6 +72,24 @@
   "@renameConfirm": { "description": "Button that renames the sound." },
   "renameCancel": "Cancel",
   "@renameCancel": { "description": "Button that closes the rename dialog without changes." },
+  "shortcutMenu": "Set shortcut…",
+  "@shortcutMenu": { "description": "Context menu entry that binds a keyboard shortcut to the sound." },
+  "shortcutTitle": "Shortcut for {name}",
+  "@shortcutTitle": { "description": "Title of the shortcut dialog.", "placeholders": { "name": { "type": "String" } } },
+  "shortcutPrompt": "Press the keys",
+  "@shortcutPrompt": { "description": "Shown in the shortcut dialog before any key is pressed." },
+  "shortcutHint": "Works in every app, even with Soundpad in the background. Use Ctrl, Alt, Shift or {meta} with a key; F1–F24 and the numeric keypad also work alone.",
+  "@shortcutHint": { "description": "Explains the shortcut dialog; meta is the platform name of the Windows/Command key.", "placeholders": { "meta": { "type": "String" } } },
+  "shortcutNeedsModifier": "Add Ctrl, Alt, Shift or {meta}: a key alone would stop working in other apps.",
+  "@shortcutNeedsModifier": { "description": "The pressed key cannot be a shortcut on its own.", "placeholders": { "meta": { "type": "String" } } },
+  "shortcutTaken": "Used by {name}; saving moves it here.",
+  "@shortcutTaken": { "description": "The pressed shortcut already belongs to another sound.", "placeholders": { "name": { "type": "String" } } },
+  "shortcutRemove": "Remove",
+  "@shortcutRemove": { "description": "Button that removes the sound's shortcut." },
+  "shortcutCancel": "Cancel",
+  "@shortcutCancel": { "description": "Button that closes the shortcut dialog without changes." },
+  "shortcutConfirm": "Save",
+  "@shortcutConfirm": { "description": "Button that saves the shortcut." },
 
   "deleteMenu": "Delete file…",
   "@deleteMenu": { "description": "Context menu entry that asks to delete a pad's file." },
@@ -167,6 +185,16 @@
   "@errorsCoverDownloadFailed": { "description": "The cover image could not be downloaded.", "placeholders": { "name": { "type": "String" }, "error": { "type": "String" } }},
   "errorsCoverSaveFailed": "Could not set the image for {name}: {error}",
   "@errorsCoverSaveFailed": { "description": "The cover image could not be read or saved.", "placeholders": { "name": { "type": "String" }, "error": { "type": "String" } }},
+  "errorsShortcutUnavailable": "The shortcut {keys} for {name} is taken by another app or the system: {error}",
+  "@errorsShortcutUnavailable": {
+    "description": "The system refused to register a shortcut.",
+    "placeholders": { "keys": { "type": "String" }, "name": { "type": "String" }, "error": { "type": "String" } }
+  },
+  "errorsShortcutSaveFailed": "Could not save the shortcuts in {path}: {error}",
+  "@errorsShortcutSaveFailed": {
+    "description": "The shortcuts file could not be written.",
+    "placeholders": { "path": { "type": "String" }, "error": { "type": "String" } }
+  },
   "errorsDeleteFailed": "Could not delete {path}: {error}",
   "@errorsDeleteFailed": {
     "description": "A sound file could not be deleted.",

@@ -1,4 +1,4 @@
-/// Application bootstrap: logging, the audio output, saved preferences and the sounds folder.
+/// Application bootstrap: logging, the audio output, saved preferences, the sounds folder and global shortcuts.
 library;
 
 import 'dart:developer' as developer;
@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'src/app.dart';
 import 'src/audio.dart';
 import 'src/folders.dart';
+import 'src/hotkeys.dart';
 import 'src/preferences.dart';
 
 Future<void> main() async {
@@ -29,6 +30,7 @@ Future<void> main() async {
   final audio = await AudioEngine.start(outputDevice: preferences.outputDevice);
 
   final soundsDir = await defaultSoundsDir();
+  final hotkeys = await SystemHotkeys.start();
 
-  runApp(SoundpadApp(preferences: preferences, soundsDir: soundsDir, audio: audio));
+  runApp(SoundpadApp(preferences: preferences, soundsDir: soundsDir, audio: audio, hotkeys: hotkeys));
 }

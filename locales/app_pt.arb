@@ -37,6 +37,15 @@
   "renameInvalid": "Esse nome não pode ser usado. Evite {characters} e ponto ou espaço no final.",
   "renameConfirm": "Renomear",
   "renameCancel": "Cancelar",
+  "shortcutMenu": "Definir atalho…",
+  "shortcutTitle": "Atalho de {name}",
+  "shortcutPrompt": "Pressione as teclas",
+  "shortcutHint": "Funciona em qualquer aplicativo, mesmo com o Soundpad em segundo plano. Use Ctrl, Alt, Shift ou {meta} com uma tecla; F1–F24 e o teclado numérico também funcionam sozinhos.",
+  "shortcutNeedsModifier": "Adicione Ctrl, Alt, Shift ou {meta}: uma tecla sozinha deixaria de funcionar nos outros aplicativos.",
+  "shortcutTaken": "Usado por {name}; salvar o move para cá.",
+  "shortcutRemove": "Remover",
+  "shortcutCancel": "Cancelar",
+  "shortcutConfirm": "Salvar",
 
   "deleteMenu": "Excluir arquivo…",
   "deleteTitle": "Excluir arquivo?",
@@ -73,5 +82,7 @@
   "errorsCoverTooLarge": "{name}: a imagem passa de {maxMb} MB.",
   "errorsCoverDownloadFailed": "Não foi possível baixar a imagem de {name}: {error}",
   "errorsCoverSaveFailed": "Não foi possível definir a imagem de {name}: {error}",
+  "errorsShortcutUnavailable": "O atalho {keys} de {name} já é usado por outro aplicativo ou pelo sistema: {error}",
+  "errorsShortcutSaveFailed": "Não foi possível salvar os atalhos em {path}: {error}",
   "errorsDeleteFailed": "Não foi possível excluir {path}: {error}"
 }
