@@ -14,16 +14,20 @@ Use the module or area the change touches:
 
 | Scope | Covers |
 | --- | --- |
-| `app` | `lib/src/app.dart`: app root, main page, sync timer, shortcuts, `PadAction`s, delete dialog |
+| `app` | `lib/src/app.dart`: app root, main page, sync timer, in-app shortcuts, `PadAction`s, pad menu and dialogs |
 | `audio` | `lib/src/audio.dart`: the SoLoud output, volume, mute, position ticks |
 | `i18n` | `lib/src/i18n.dart`, `l10n.yaml`, `locales/`: language detection and translations |
 | `ui` | `lib/src/ui.dart`, `lib/src/pad.dart`, `lib/src/panels.dart`: pads, panels, grid sizing, drawn icons |
 | `theme` | `lib/src/theme.dart`: palettes, radii, fonts, `ThemeData` |
+| `covers` | `lib/src/covers.dart`: setting a pad's image from a file or URL |
+| `folders` | `lib/src/folders.dart`: the default sounds folder, opening it in the file manager |
+| `hotkeys` | `lib/src/hotkeys.dart`: system-wide shortcuts and `shortcuts.yml` |
+| `rename` | `lib/src/rename.dart`: renaming a sound and its covers |
 | `scanner` | `lib/src/scanner.dart`: disk scanning, cover pairing |
 | `model` | `lib/src/model.dart`: `SoundItem`, `CategoryTab` |
-| `prefs` | `lib/src/preferences.dart`: saved language and theme |
+| `prefs` | `lib/src/preferences.dart`: saved language, theme and output device |
 | `settings` | `lib/src/settings.dart`: the settings controller and page |
-| `main` | `lib/main.dart`: bootstrap, logging, media backend |
+| `main` | `lib/main.dart`: bootstrap, logging, audio output, sounds folder, system shortcuts |
 | `windows` / `linux` / `macos` | The platform runners: window title, size, icons |
 | `deps` | Dependency changes in `pubspec.yaml` / `pubspec.lock` |
 | `tooling` | `analysis_options.yaml`, `devtools_options.yaml`, `.editorconfig` |
@@ -44,7 +48,7 @@ SKILL.md's [Choosing the type](SKILL.md#choosing-the-type) applies. Cases specif
 | Better keyboard or mouse flow (focus, cursor, confirmations) | `🚸 feat(app)` |
 | `Semantics`, tooltips, contrast | `♿️ feat(ui)` |
 | Error that now reaches the status bar instead of being lost | `🥅 fix(<scope>)` |
-| Migration to a new Flutter / material_ui / flutter_soloud API, deprecation removal | `👽️ fix(<scope>)`, or `♻️ refactor` when behavior is unchanged |
+| Migration to a new Flutter / material_ui / flutter_soloud / nativeapi API, deprecation removal | `👽️ fix(<scope>)`, or `♻️ refactor` when behavior is unchanged |
 | Dependency bump | `⬆️ build(deps)`; include the API migration in the **same** commit when the build breaks without it |
 | Fewer rebuilds, tickers or directory listings | `⚡️ perf(<scope>)` |
 | Logging added or reworded | `🔊 chore(<scope>)` |
