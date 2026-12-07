@@ -32,6 +32,7 @@
     "monitor": "Ouvir aqui",
     "monitorHint": "Com outra saída escolhida, os sons também tocam no dispositivo padrão do sistema, para você ouvir o que vai para o cabo sem ativar “Escutar este dispositivo”.",
     "language": "Idioma",
+    "interfaceLanguage": "Idioma da interface",
     "library": "Biblioteca",
     "soundsFolder": "Pasta de sons",
     "openFolder": "Abrir pasta",

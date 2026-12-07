@@ -5,6 +5,7 @@ library;
 import 'dart:async';
 import 'dart:io';
 
+import 'package:country_flags/country_flags.dart';
 import 'package:flutter/services.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
@@ -187,12 +188,10 @@ class SettingsPage extends StatelessWidget {
                   _Section(
                     title: t.settings.language,
                     children: [
-                      for (final locale in i18n.availableLocales())
-                        _Choice(
-                          label: i18n.nativeName(locale),
-                          selected: locale == settings.locale,
-                          onTap: () => settings.setLocale(locale),
-                        ),
+                      _Field(
+                        label: t.settings.interfaceLanguage,
+                        child: _LanguagePicker(value: settings.locale, onChanged: settings.setLocale),
+                      ),
                     ],
                   ),
                   _Section(
@@ -258,29 +257,9 @@ class _OutputPickerState extends State<_OutputPicker> {
                 child: Text(name ?? t.settings.outputSystemDefault, overflow: TextOverflow.ellipsis),
               ),
           ],
-          child: Container(
-            height: 34,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            decoration: BoxDecoration(
-              color: palette.surface,
-              border: Border.all(color: palette.border),
-              borderRadius: BorderRadius.circular(radius),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.speaker_outlined, size: 16, color: palette.textMuted),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    current ?? t.settings.outputSystemDefault,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 13, color: palette.text),
-                  ),
-                ),
-                Icon(Icons.expand_more, size: 16, color: palette.textMuted),
-              ],
-            ),
+          child: _DropdownBox(
+            leading: Icon(Icons.speaker_outlined, size: 16, color: palette.textMuted),
+            text: current ?? t.settings.outputSystemDefault,
           ),
         ),
         const SizedBox(height: 6),
@@ -293,6 +272,98 @@ class _OutputPickerState extends State<_OutputPicker> {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// The interface language with its country's flag, and a menu of the shipped languages.
+class _LanguagePicker extends StatelessWidget {
+  const _LanguagePicker({required this.value, required this.onChanged});
+
+  final Locale value;
+  final ValueChanged<Locale> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 280),
+        child: PopupMenuButton<Locale>(
+          tooltip: '',
+          position: PopupMenuPosition.under,
+          onSelected: onChanged,
+          itemBuilder: (context) => [
+            for (final locale in i18n.availableLocales())
+              CheckedPopupMenuItem(
+                value: locale,
+                checked: locale == value,
+                child: Row(
+                  children: [
+                    _Flag(locale),
+                    const SizedBox(width: 10),
+                    Flexible(child: Text(i18n.nativeName(locale), overflow: TextOverflow.ellipsis)),
+                  ],
+                ),
+              ),
+          ],
+          child: _DropdownBox(leading: _Flag(value), text: i18n.nativeName(value)),
+        ),
+      ),
+    );
+  }
+}
+
+/// The flag of [locale]'s country, or of its language's main country when the locale names none.
+class _Flag extends StatelessWidget {
+  const _Flag(this.locale);
+
+  final Locale locale;
+
+  static const ImageTheme _theme = ImageTheme(width: 20, height: 14, shape: RoundedRectangle(2));
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: switch (locale.countryCode) {
+      final country? => CountryFlag.fromCountryCode(country, theme: _theme),
+      null => CountryFlag.fromLanguageCode(locale.languageCode, theme: _theme),
+    },
+  );
+}
+
+/// The closed state of a settings menu: [leading], the chosen [text] and an arrow, in a bordered box.
+class _DropdownBox extends StatelessWidget {
+  const _DropdownBox({required this.leading, required this.text});
+
+  final Widget leading;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Palette.of(context);
+    return Container(
+      height: 34,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: BoxDecoration(
+        color: palette.surface,
+        border: Border.all(color: palette.border),
+        borderRadius: BorderRadius.circular(radius),
+      ),
+      child: Row(
+        children: [
+          leading,
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 13, color: palette.text),
+            ),
+          ),
+          Icon(Icons.expand_more, size: 16, color: palette.textMuted),
+        ],
+      ),
     );
   }
 }
@@ -501,62 +572,6 @@ class _ThemePicker extends StatelessWidget {
         showSelectedIcon: false,
         onSelectionChanged: (selection) => onChanged(selection.first),
         style: SegmentedButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius))),
-      ),
-    );
-  }
-}
-
-/// One option of a single-choice list, checked when [selected].
-class _Choice extends StatefulWidget {
-  const _Choice({required this.label, required this.selected, required this.onTap});
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  State<_Choice> createState() => _ChoiceState();
-}
-
-class _ChoiceState extends State<_Choice> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = Palette.of(context);
-    return Semantics(
-      button: true,
-      selected: widget.selected,
-      label: widget.label,
-      excludeSemantics: true,
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _hovered = true),
-        onExit: (_) => setState(() => _hovered = false),
-        child: GestureDetector(
-          onTap: widget.onTap,
-          child: Container(
-            height: 36,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            decoration: BoxDecoration(
-              color: _hovered ? palette.surfaceHover : Colors.transparent,
-              borderRadius: BorderRadius.circular(radius),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    widget.label,
-                    style: widget.selected
-                        ? semibold(14, color: palette.text)
-                        : TextStyle(fontSize: 14, color: palette.text),
-                  ),
-                ),
-                if (widget.selected) Icon(Icons.check, size: 18, color: palette.accent),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }

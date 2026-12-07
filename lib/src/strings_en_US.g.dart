@@ -219,10 +219,15 @@ class Translations$settings$en_US {
   String get monitorHint =>
       'While another output is chosen, sounds also play on the system\'s default device, so you hear what goes into the cable without turning on “Listen to this device”.';
 
-  /// Caption of the interface language list.
+  /// Caption of the interface language section.
   ///
   /// en-US: 'Language'
   String get language => 'Language';
+
+  /// Label of the dropdown that picks the interface language, with country flags.
+  ///
+  /// en-US: 'Interface language'
+  String get interfaceLanguage => 'Interface language';
 
   /// Caption of the section about the sounds folder.
   ///
@@ -619,6 +624,7 @@ extension on Translations {
       'settings.monitor' => 'Hear it here',
       'settings.monitorHint' => 'While another output is chosen, sounds also play on the system\'s default device, so you hear what goes into the cable without turning on “Listen to this device”.',
       'settings.language' => 'Language',
+      'settings.interfaceLanguage' => 'Interface language',
       'settings.library' => 'Library',
       'settings.soundsFolder' => 'Sounds folder',
       'settings.openFolder' => 'Open folder',

@@ -152,6 +152,8 @@ class Translations$settings$pt_BR implements Translations$settings$en_US {
   @override
   String get language => 'Idioma';
   @override
+  String get interfaceLanguage => 'Idioma da interface';
+  @override
   String get library => 'Biblioteca';
   @override
   String get soundsFolder => 'Pasta de sons';
@@ -377,6 +379,7 @@ extension on TranslationsPtBr {
       'settings.monitor' => 'Ouvir aqui',
       'settings.monitorHint' => 'Com outra saída escolhida, os sons também tocam no dispositivo padrão do sistema, para você ouvir o que vai para o cabo sem ativar “Escutar este dispositivo”.',
       'settings.language' => 'Idioma',
+      'settings.interfaceLanguage' => 'Idioma da interface',
       'settings.library' => 'Biblioteca',
       'settings.soundsFolder' => 'Pasta de sons',
       'settings.openFolder' => 'Abrir pasta',

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:country_flags/country_flags.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -105,8 +106,11 @@ void main() {
     expect(Theme.of(tester.element(find.byType(SettingsPage))).brightness, Brightness.dark);
 
     // The open page follows the language change at once.
-    await tester.scrollUntilVisible(find.text('Português (Brasil)'), 200, scrollable: find.byType(Scrollable).first);
-    await tester.tap(find.text('Português (Brasil)'));
+    await tester.scrollUntilVisible(find.text('English (US)'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.tap(find.text('English (US)'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CountryFlag), findsNWidgets(3));
+    await tester.tap(find.text('Português (Brasil)').last);
     await tester.pumpAndSettle();
     expect(settings.locale, const Locale('pt', 'BR'));
     await tester.scrollUntilVisible(find.text('Configurações'), -200, scrollable: find.byType(Scrollable).first);
