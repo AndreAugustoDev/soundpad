@@ -4,7 +4,7 @@ This guide is for working on Soundpad's code. To build it and package it, see [B
 
 ## Logs
 
-Logs go through `package:logging` to `dart:developer`, so they show up in the `flutter run` console and in DevTools.
+Logs go through `package:logging` to `dart:developer`, so they show up in the `flutter run` console and in DevTools, and to `soundpad.log`, also in release builds: in `%LOCALAPPDATA%\Soundpad\logs` on Windows, `~/Library/Logs/Soundpad` on macOS and `$XDG_STATE_HOME/soundpad` (`~/.local/state/soundpad`) on Linux. Past 1 MB it is kept as `soundpad.1.log` at the next start. Errors nothing caught are logged too.
 
 ## Checks
 
@@ -41,7 +41,7 @@ context.t.delete.body(fileName: name)
 - **Add a text**: add it and its `@` entry to `en-US.i18n.json`, and the text to every other locale, then run `task i18n`.
 - **Add a language**: copy `en-US.i18n.json` to `<language>-<COUNTRY>.i18n.json` (e.g. `es-ES.i18n.json`), set `languageName` (the language's own name, with the country, such as `Español (España)`), translate the texts (the `@` entries can go) and run `task i18n`. It shows up in the language menu and is picked automatically when the system uses that language.
 
-Then run the app, pick the language in the settings page (the button at the bottom of the sidebar, or `Ctrl+,`) and check that the text fits.
+Then run the app, pick the language in the settings page (the gear beside the app name, or `Ctrl+,`) and check that the text fits.
 
 ### Translating with an LLM (optional)
 
@@ -54,14 +54,17 @@ assets/fonts/       # Inter font (SIL Open Font License 1.1)
 assets/icon/        # App icon source (soundpad.svg) and the PNGs rendered from it
 locales/            # Translations (slang), one file per language; slang.yaml configures the generator
 lib/
-├── main.dart       # Bootstrap: logging, audio output, preferences, sounds folder, shortcuts
+├── main.dart       # Bootstrap: logging, preferences, audio output, sounds folder, shortcuts
 └── src/
-    ├── app.dart         # App root, main page, in-app shortcuts, pad menu and dialogs
+    ├── app.dart         # App root, main page, in-app shortcuts, pad menu
     ├── audio.dart       # Playback, volume, mute, position, output device
     ├── covers.dart      # Setting a pad's image from a file or URL
+    ├── dialogs.dart     # Cover, rename, shortcut and delete dialogs
     ├── folders.dart     # Default sounds folder, opening it in the file manager
     ├── hotkeys.dart     # System-wide shortcuts and shortcuts.yml
     ├── i18n.dart        # Available languages, their texts (context.t) and system language detection
+    ├── io.dart          # Reading file system failures for the user
+    ├── logs.dart        # The log file
     ├── model.dart       # SoundItem, CategoryTab
     ├── pad.dart         # Pad, marquee title, category row
     ├── panels.dart      # Sidebar, search, volume, bottom bars

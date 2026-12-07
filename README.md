@@ -62,7 +62,7 @@ Soundpad/
 | Rename a sound   | Right-click its pad and click its name (the ✏️ next to it).                  |
 | Add a shortcut   | Right-click its pad, choose **Set shortcut…** and press the keys. Pressing them in any app plays the sound, or stops it if it is playing. A shortcut shown struck through on the pad is taken by another app. |
 | Delete a sound   | Right-click its pad and choose **Delete file…**. You'll be asked to confirm. |
-| Open settings    | Click **Settings** at the bottom of the sidebar, or press `Ctrl+,` (`⌘,`).  |
+| Open settings    | Click the ⚙️ beside the app name, or press `Ctrl+,` (`⌘,`).                |
 | Play into a mic  | Install a virtual cable such as VB-CABLE, pick **CABLE Input** in **Settings → Audio**, and choose **CABLE Output** as the microphone in your call or game. You hear the sounds on your default device too, unless you turn off **Hear it here**. |
 | Change the theme | In **Settings**, pick System, Light or Dark.                                 |
 | Mute             | Click 🔊 / 🔇 next to the volume slider.                                       |
