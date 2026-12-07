@@ -74,4 +74,4 @@ Soundpad/
 
 Soundpad is free and open source, available under either the [MIT License](LICENSE-MIT) or the [Apache License 2.0](LICENSE-APACHE), at your option.
 
-The bundled [Inter](https://rsms.me/inter/) font is licensed under the [SIL Open Font License 1.1](assets/fonts/Inter-LICENSE.txt).
+The bundled [Inter](https://rsms.me/inter/) font is licensed under the [SIL Open Font License 1.1](fonts/Inter-LICENSE.txt).

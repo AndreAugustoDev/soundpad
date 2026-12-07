@@ -6,6 +6,7 @@ library;
 
 import 'dart:ui' show lerpDouble;
 
+import 'package:google_fonts/google_fonts_lite.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Corner radius of buttons, inputs and menu items.
@@ -14,16 +15,34 @@ const double radius = 8;
 /// Corner radius of cards, pads, popups and dialogs.
 const double radiusCard = 12;
 
-/// Font family of every text: Inter Regular, with Inter SemiBold at [FontWeight.w600].
-const String fontFamily = 'Inter';
+/// The Google Fonts family of every text: Inter Regular, with Inter SemiBold at [FontWeight.w600].
+const String fontName = 'Inter';
 
 /// The weights that have an Inter file in `pubspec.yaml`. Text in any other weight would be simulated by the
-/// engine, so styles only use these.
+/// engine (or, through google_fonts, fail to load), so styles only use these.
 const List<FontWeight> shippedWeights = [FontWeight.w400, FontWeight.w600];
+
+/// The family google_fonts registers Inter in [weight] under: each weight is a family of its own (`Inter_regular`,
+/// `Inter_600`), so a style must take the family of its weight rather than only change the weight.
+String familyOf(FontWeight weight) => GoogleFontsLite.getFont(fontName, fontWeight: weight).fontFamily ?? fontName;
+
+/// The family of Inter Regular, for text that does not take its style from the theme.
+final String fontFamily = familyOf(FontWeight.w400);
+
+/// Loads the bundled Inter files before the first frame, so that no text is first drawn in a fallback font.
+///
+/// Fetching from the network is off: a weight without a bundled file fails instead of being downloaded.
+Future<void> loadFonts() async {
+  GoogleFontsLite.config.allowRuntimeFetching = false;
+  for (final weight in shippedWeights) {
+    familyOf(weight);
+  }
+  await GoogleFontsLite.pendingFonts();
+}
 
 /// A [TextStyle] in Inter SemiBold, for titles and emphasis.
 TextStyle semibold(double size, {Color? color}) =>
-    TextStyle(fontFamily: fontFamily, fontSize: size, fontWeight: FontWeight.w600, color: color);
+    GoogleFontsLite.getFont(fontName, fontSize: size, fontWeight: FontWeight.w600, color: color);
 
 /// [style] with an explicit, shipped weight. Its own weight, or else [geometry]'s, is kept when shipped; otherwise
 /// Medium (the weight Material gives labels and small titles) and heavier become SemiBold, lighter ones Regular.
@@ -230,9 +249,10 @@ ThemeData buildTheme(Brightness brightness) {
     extensions: [p],
   );
   return base.copyWith(
-    textTheme: _withShippedWeights(
-      base.textTheme.apply(bodyColor: p.text, displayColor: p.text),
-      base.typography.englishLike,
+    // Each style takes the google_fonts family of its weight once the weight is a shipped one.
+    textTheme: GoogleFontsLite.getTextTheme(
+      fontName,
+      _withShippedWeights(base.textTheme.apply(bodyColor: p.text, displayColor: p.text), base.typography.englishLike),
     ),
     dividerTheme: DividerThemeData(color: p.border, thickness: 1, space: 1),
     tooltipTheme: TooltipThemeData(

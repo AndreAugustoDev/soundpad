@@ -50,8 +50,8 @@ Then run the app, pick the language in the settings page (the gear beside the ap
 ## Project layout
 
 ```text
-assets/fonts/       # Inter font (SIL Open Font License 1.1)
 assets/icon/        # App icon source (soundpad.svg) and the PNGs rendered from it
+fonts/              # Inter font (SIL Open Font License 1.1), loaded through google_fonts
 locales/            # Translations (slang), one file per language; slang.yaml configures the generator
 lib/
 ├── main.dart       # Bootstrap: logging, preferences, audio output, sounds folder, shortcuts

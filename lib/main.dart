@@ -14,6 +14,7 @@ import 'src/folders.dart';
 import 'src/hotkeys.dart';
 import 'src/logs.dart';
 import 'src/preferences.dart';
+import 'src/theme.dart';
 
 final Logger _log = Logger('main');
 
@@ -23,13 +24,23 @@ Future<void> main() async {
 
   final preferences = await Preferences.load();
   // Independent of each other: the folder and the shortcuts start while the audio output waits for its devices.
-  final (audio, soundsDir, hotkeys) = await (
+  final (audio, soundsDir, hotkeys, _) = await (
     AudioEngine.start(outputDevice: preferences.outputDevice, monitoring: preferences.monitoring),
     defaultSoundsDir(),
     SystemHotkeys.start(),
+    _loadFonts(),
   ).wait;
 
   runApp(SoundpadApp(preferences: preferences, soundsDir: soundsDir, audio: audio, hotkeys: hotkeys));
+}
+
+/// Loads the bundled fonts; without them the text falls back to the system font, so a failure is only logged.
+Future<void> _loadFonts() async {
+  try {
+    await loadFonts();
+  } on Exception catch (error, stack) {
+    _log.severe('Could not load the bundled fonts', error, stack);
+  }
 }
 
 /// Sends every log record to `dart:developer` and to the log file, and logs the errors nothing else caught.

@@ -432,7 +432,7 @@ class _HomePageState extends State<HomePage> {
     }
     final side = calculateComfortableSide(
       sounds.map((s) => s.name),
-      const TextStyle(fontFamily: fontFamily, fontSize: padTitleSize),
+      TextStyle(fontFamily: fontFamily, fontSize: padTitleSize),
       scaler,
     );
     _measured = (sounds: sounds, scaler: scaler, side: side);
