@@ -117,13 +117,22 @@ int compareNames(String a, String b) {
       while (j < y.length && _isDigit(y.codeUnitAt(j))) {
         j++;
       }
-      // Compare the numbers without leading zeros: a longer run is larger, then digit by digit.
-      final digitsX = x.substring(startX, i).replaceFirst(RegExp('^0+(?=.)'), '');
-      final digitsY = y.substring(startY, j).replaceFirst(RegExp('^0+(?=.)'), '');
-      final byLength = digitsX.length.compareTo(digitsY.length);
+      // Compare the numbers without leading zeros (keeping one digit): a longer run is larger, then digit by
+      // digit. Indices only, since sorting calls this for every pair it compares.
+      var fromX = startX;
+      while (fromX < i - 1 && x.codeUnitAt(fromX) == 0x30) {
+        fromX++;
+      }
+      var fromY = startY;
+      while (fromY < j - 1 && y.codeUnitAt(fromY) == 0x30) {
+        fromY++;
+      }
+      final byLength = (i - fromX).compareTo(j - fromY);
       if (byLength != 0) return byLength;
-      final byDigits = digitsX.compareTo(digitsY);
-      if (byDigits != 0) return byDigits;
+      for (var k = 0; k < i - fromX; k++) {
+        final byDigit = x.codeUnitAt(fromX + k).compareTo(y.codeUnitAt(fromY + k));
+        if (byDigit != 0) return byDigit;
+      }
       continue;
     }
     if (cx != cy) return cx.compareTo(cy);

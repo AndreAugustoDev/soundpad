@@ -96,6 +96,10 @@ void main() {
       'sound 10',
     ]);
     expect(compareNames('a', 'A'), isNot(0));
+    expect(compareNames('take 007', 'take 7'), lessThan(0));
+    expect(compareNames('take 0', 'take 00'), lessThan(0));
+    expect(compareNames('take 009', 'take 10'), lessThan(0));
+    expect(compareNames('take 12', 'take 9'), greaterThan(0));
     expect(foldName('Ação É ÜBER'), 'acao e uber');
   });
 
