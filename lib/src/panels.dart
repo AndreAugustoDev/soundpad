@@ -33,7 +33,7 @@ class Sidebar extends StatelessWidget {
     required this.settingsShortcutLabel,
   });
 
-  /// Categories to list.
+  /// Categories to list. The list is left out when the only one is the root category.
   final List<CategoryTab> categories;
 
   /// Index of the selected category.
@@ -55,6 +55,7 @@ class Sidebar extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = Palette.of(context);
     final l10n = AppLocalizations.of(context);
+    final onlyRoot = categories.length == 1 && categories.first.isRoot;
 
     return Container(
       width: sidebarWidth,
@@ -75,25 +76,29 @@ class Sidebar extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          Padding(
-            padding: const EdgeInsets.only(left: 9, bottom: 4),
-            child: Text(l10n.sidebarCategories, style: TextStyle(fontSize: 11, color: palette.textMuted)),
-          ),
-          Expanded(
-            child: ListView.separated(
-              itemCount: categories.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 2),
-              itemBuilder: (context, index) {
-                final category = categories[index];
-                return CategoryRow(
-                  key: ValueKey(category.name),
-                  name: category.name,
-                  count: category.sounds.length,
-                  selected: !searching && selected == index,
-                  onTap: () => onSelect(index),
-                );
-              },
+          // A library of loose files only has nothing to choose between.
+          if (!onlyRoot)
+            Padding(
+              padding: const EdgeInsets.only(left: 9, bottom: 4),
+              child: Text(l10n.sidebarCategories, style: TextStyle(fontSize: 11, color: palette.textMuted)),
             ),
+          Expanded(
+            child: onlyRoot
+                ? const SizedBox.shrink()
+                : ListView.separated(
+                    itemCount: categories.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 2),
+                    itemBuilder: (context, index) {
+                      final category = categories[index];
+                      return CategoryRow(
+                        key: ValueKey(category.name),
+                        name: category.isRoot ? l10n.sidebarRootCategory : category.name,
+                        count: category.sounds.length,
+                        selected: !searching && selected == index,
+                        onTap: () => onSelect(index),
+                      );
+                    },
+                  ),
           ),
           const SizedBox(height: 8),
           Tooltip(

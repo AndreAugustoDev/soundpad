@@ -1,7 +1,8 @@
 /// Filesystem utilities that discover category directories and pair audio files with their covers.
 ///
-/// A sound's cover is an image with the same stem in the category's [coversDirName] folder:
-/// `memes/airhorn.mp3` pairs with `memes/covers/airhorn.png`. All reads are asynchronous so a scan never
+/// Each subdirectory of the library is a category, and audio files placed directly in the library form the root
+/// category. A sound's cover is an image with the same stem in the [coversDirName] folder next to it:
+/// `memes/airhorn.mp3` pairs with `memes/covers/airhorn.png`, and `airhorn.mp3` with `covers/airhorn.png`. All reads are asynchronous so a scan never
 /// blocks the UI isolate, and each directory is listed exactly once per pass: covers are paired through an
 /// in-memory map keyed by lowercase stem.
 library;
@@ -44,9 +45,9 @@ Future<List<SoundItem>> scanSoundsInDir(Directory dir) async {
 
   try {
     await for (final entity in dir.list(followLinks: false)) {
-      if (entity is File && supportedAudioExtensions.contains(_lowercaseExtension(entity.path))) {
+      if (entity is File && _isAudio(entity)) {
         audioPaths.add(entity.path);
-      } else if (entity is Directory && p.basename(entity.path).toLowerCase() == coversDirName) {
+      } else if (entity is Directory && _isCoversDir(entity)) {
         coversDir = entity;
       }
     }
@@ -54,7 +55,15 @@ Future<List<SoundItem>> scanSoundsInDir(Directory dir) async {
     _log.warning('Failed to read category directory ${dir.path}', err);
     return const [];
   }
+  return _pairCovers(audioPaths, coversDir);
+}
 
+bool _isAudio(File file) => supportedAudioExtensions.contains(_lowercaseExtension(file.path));
+
+bool _isCoversDir(Directory dir) => p.basename(dir.path).toLowerCase() == coversDirName;
+
+/// The sounds at [audioPaths], sorted by name, with the images of [coversDir] paired by stem.
+Future<List<SoundItem>> _pairCovers(List<String> audioPaths, Directory? coversDir) async {
   final imagesByStem = <String, String>{};
   if (coversDir != null) {
     try {
@@ -68,7 +77,7 @@ Future<List<SoundItem>> scanSoundsInDir(Directory dir) async {
     }
   }
 
-  final sounds = [
+  return [
     for (final path in audioPaths)
       SoundItem(
         name: p.basenameWithoutExtension(path),
@@ -76,18 +85,30 @@ Future<List<SoundItem>> scanSoundsInDir(Directory dir) async {
         imagePath: imagesByStem[p.basenameWithoutExtension(path).toLowerCase()],
       ),
   ]..sort((a, b) => a.name.compareTo(b.name));
-  return sounds;
 }
 
-/// Scans [base] and returns one [CategoryTab] per subdirectory, sorted by name.
+/// Scans [base] and returns its categories: first the audio files placed directly in [base], as the root category
+/// ([CategoryTab.isRoot], only when there are any), then one [CategoryTab] per subdirectory, sorted by name.
+///
+/// [base]'s own [coversDirName] folder holds the covers of the root sounds, so it is not a category.
 ///
 /// Returns `null` when [base] itself cannot be read, so the caller keeps its current library instead of
 /// flashing an empty one.
 Future<List<CategoryTab>?> scanLibrary(Directory base) async {
   final dirs = <Directory>[];
+  final rootAudio = <String>[];
+  Directory? rootCovers;
   try {
     await for (final entity in base.list(followLinks: false)) {
-      if (entity is Directory) dirs.add(entity);
+      if (entity is Directory) {
+        if (_isCoversDir(entity)) {
+          rootCovers = entity;
+        } else {
+          dirs.add(entity);
+        }
+      } else if (entity is File && _isAudio(entity)) {
+        rootAudio.add(entity.path);
+      }
     }
   } on FileSystemException catch (err) {
     _log.warning('Failed to read sounds directory ${base.path}', err);
@@ -95,5 +116,8 @@ Future<List<CategoryTab>?> scanLibrary(Directory base) async {
   }
 
   dirs.sort((a, b) => p.basename(a.path).compareTo(p.basename(b.path)));
-  return [for (final dir in dirs) CategoryTab(name: p.basename(dir.path), sounds: await scanSoundsInDir(dir))];
+  return [
+    if (rootAudio.isNotEmpty) CategoryTab(name: rootCategoryName, sounds: await _pairCovers(rootAudio, rootCovers)),
+    for (final dir in dirs) CategoryTab(name: p.basename(dir.path), sounds: await scanSoundsInDir(dir)),
+  ];
 }

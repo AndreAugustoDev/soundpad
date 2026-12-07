@@ -4,7 +4,7 @@ A simple soundboard for your desktop (Windows, Linux and macOS). Put your audio 
 
 ## What it does
 
-- **Your folders become categories.** Each folder inside your sounds folder is a category, and each audio file in it becomes a pad.
+- **Your folders become categories.** Each folder inside your sounds folder is a category, and each audio file in it becomes a pad. Files placed straight in the sounds folder work too: they show up as **General**, or fill the window by themselves when there are no folders.
 - **Pads can have pictures.** Right-click a pad, choose **Set image…**, and paste an image's web address or click the folder to pick a file. Or put an image with the sound's name in the category's `covers` folder, like `memes/airhorn.mp3` and `memes/covers/airhorn.png`. Pads without one get their own color.
 - **Sounds can have keyboard shortcuts.** Right-click a pad, choose **Set shortcut…** and press the keys. The shortcut works in every app, even while Soundpad is in the background.
 - **Changes show up on their own.** Add, rename or delete files while the app is open; the pads update in a moment.
@@ -23,6 +23,9 @@ The first time it opens, Soundpad creates an empty `Soundpad` folder inside your
 
 ```text
 Soundpad/
+├── bell.mp3
+├── covers/
+│   └── bell.png
 ├── memes/
 │   ├── airhorn.mp3
 │   ├── sad-trombone.ogg
@@ -33,12 +36,13 @@ Soundpad/
 └── shortcuts.yml
 ```
 
-- Sounds go **inside a category folder**. Files placed directly in `Soundpad/`, or in folders inside a category, are not shown. The `covers` folder only holds pictures.
+- Sounds go **directly in `Soundpad/`** (the **General** category) or **inside a category folder**. Files in folders inside a category are not shown, and with no category folders at all the sidebar lists none. Each `covers` folder only holds the pictures of the sounds next to it, so it is never a category.
 - Supported sounds: **MP3, WAV, OGG, FLAC**.
 - Supported pictures: **PNG, JPG, JPEG, WEBP**, up to 20 MB.
-- `shortcuts.yml` holds the keyboard shortcuts, one block per category. The app writes it, and you can edit it by hand:
+- `shortcuts.yml` holds the keyboard shortcuts: the sounds placed directly in `Soundpad/` first, then one block per category. The app writes it, and you can edit it by hand:
 
   ```yaml
+  bell.mp3: Ctrl+Alt+0
   memes:
     airhorn.mp3: Ctrl+Alt+1
   music:

@@ -96,9 +96,26 @@ void main() {
     await unmount(tester);
   });
 
+  testWidgets('plays from the library folder itself, listing it as General beside the folders', (tester) async {
+    await touch(tester, ['bell.mp3', 'gong.wav']);
+    await pumpApp(tester);
+    // Loose files only: the pads fill the page and the sidebar lists no categories.
+    expect(find.byType(SoundPad), findsNWidgets(2));
+    expect(find.byType(CategoryRow), findsNothing);
+    expect(find.text('Categories'), findsNothing);
+
+    await touch(tester, ['memes/airhorn.mp3']);
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 700)));
+    await tester.pump();
+    expect(find.widgetWithText(CategoryRow, 'General'), findsOneWidget);
+    expect(find.widgetWithText(CategoryRow, 'memes'), findsOneWidget);
+    expect(find.byType(SoundPad), findsNWidgets(2));
+    await unmount(tester);
+  });
+
   testWidgets('explains an empty library', (tester) async {
     await pumpApp(tester);
-    expect(find.text('No categories yet'), findsOneWidget);
+    expect(find.text('No sounds yet'), findsOneWidget);
     expect(find.text(root.path), findsOneWidget);
     await unmount(tester);
   });

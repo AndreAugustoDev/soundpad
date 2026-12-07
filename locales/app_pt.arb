@@ -8,6 +8,7 @@
   "topBarUnmute": "Ativar som",
 
   "sidebarCategories": "Categorias",
+  "sidebarRootCategory": "Geral",
   "sidebarSettings": "Configurações",
 
   "settingsTitle": "Configurações",
@@ -25,7 +26,7 @@
   "settingsLibrary": "Biblioteca",
   "settingsSoundsFolder": "Pasta de sons",
   "settingsOpenFolder": "Abrir pasta",
-  "settingsSoundsFolderHint": "Cada subpasta é uma categoria, e cada arquivo de áudio dentro dela vira um pad.",
+  "settingsSoundsFolderHint": "Cada subpasta é uma categoria, e cada arquivo de áudio dentro dela vira um pad. Arquivos de áudio colocados direto nesta pasta ficam em Geral.",
 
   "playbackPlay": "Tocar",
   "playbackStop": "Parar",
@@ -63,9 +64,9 @@
   "coverConfirm": "Definir imagem",
   "coverCancel": "Cancelar",
 
-  "emptyNoCategoriesTitle": "Nenhuma categoria ainda",
-  "emptyNoCategoriesBody": "Crie subpastas com arquivos de áudio (mp3, wav, ogg, flac) dentro de:",
-  "emptyCoverTip": "Coloque uma imagem com o mesmo nome numa pasta covers dentro da categoria, ou clique com o botão direito num pad, para dar uma capa a ele.",
+  "emptyLibraryTitle": "Nenhum som ainda",
+  "emptyLibraryBody": "Coloque arquivos de áudio (mp3, wav, ogg, flac) nesta pasta, ou organize-os em subpastas, uma por categoria:",
+  "emptyCoverTip": "Coloque uma imagem com o mesmo nome numa pasta covers ao lado do som, ou clique com o botão direito num pad, para dar uma capa a ele.",
   "emptyFolderTitle": "Esta pasta está vazia",
   "emptyFolderBody": "Coloque arquivos de áudio suportados nela; eles aparecem sozinhos.",
   "emptyNoMatchesTitle": "Nenhum resultado",

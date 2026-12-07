@@ -6,10 +6,10 @@ This document establishes architectural standards, development rules, and operat
 
 ## 1. Project Overview
 
-- Every subfolder of the sounds library becomes a **category** in the left sidebar; every supported audio file inside it becomes a **square pad**.
+- Every subfolder of the sounds library becomes a **category** in the left sidebar; every supported audio file inside it becomes a **square pad**. Audio files placed directly in the library form the **root category** (`CategoryTab.isRoot`, name `rootCategoryName`, shown as **General** / `sidebarRootCategory`), listed first and only when it has sounds; when it is the only category, the sidebar leaves out the category list. The library's own `covers/` holds the root sounds' covers and is never a category.
 - An image in the category's `covers/` folder sharing the audio file's stem (case-insensitive) becomes the pad cover, e.g. `memes/SOUND.mp3` + `memes/covers/sound.png`. Users add covers by hand or from a pad's context menu: **Set image…** opens one dialog whose field takes a pasted URL or file path, with a folder button that fills it through the file picker.
 - Supported audio: `mp3`, `wav`, `ogg`, `flac`. Supported covers: `png`, `jpg`, `jpeg`, `webp`.
-- Sounds can have **system-wide keyboard shortcuts**, set from a pad's context menu (**Set shortcut…**, a dialog that records the keys) and saved in `shortcuts.yml` at the library root, one block per category: `memes:` then `  airhorn.mp3: Ctrl+Alt+1`. The file can be edited by hand and is reread on every sync. Pressing a shortcut in any app plays its sound, or stops it if it is playing.
+- Sounds can have **system-wide keyboard shortcuts**, set from a pad's context menu (**Set shortcut…**, a dialog that records the keys) and saved in `shortcuts.yml` at the library root, root sounds at the top level (`bell.mp3: Ctrl+Alt+0`, library path `bell.mp3`), then one block per category: `memes:` then `  airhorn.mp3: Ctrl+Alt+1`. The file can be edited by hand and is reread on every sync. Pressing a shortcut in any app plays its sound, or stops it if it is playing.
 - The library is re-synchronized with disk every 500 ms, so files added, renamed or deleted externally show up without a restart.
 - The library is a `Soundpad` folder inside the **XDG music directory, on every system** (`folders.defaultSoundsDir`): `$XDG_MUSIC_DIR`, else the `XDG_MUSIC_DIR` entry of `$XDG_CONFIG_HOME/user-dirs.dirs` (default `~/.config`), else `Music` in the home folder (`$HOME`, or `%USERPROFILE%` on Windows). It is resolved once at startup and created if missing. The settings page shows it and opens it in the file manager.
 - Targets: Windows, Linux and macOS desktop. There is no web or mobile target (the app needs `dart:io`).
@@ -93,7 +93,7 @@ windows/ linux/ macos/  # Platform runners (window title and size live here); wi
 1. **Separation of Concerns**
    - `model`: pure domain data. Must not import Flutter, audio or I/O packages.
    - `audio`: owns the SoLoud output and plays one track at a time. Exposes `play`, `stop`, `setVolume`, `setMuted`, `currentPath`, `isPlaying`, `volume`, `isMuted`, `progress`, `outputDevice`, `outputDevices()` and `setOutputDevice` (throws `AudioDeviceException`). Mute is separate from volume, so unmuting restores the previous level. `AudioEngine.disabled()` builds an engine without output for tests. The engine is created in `main` by `AudioEngine.start(outputDevice: ..)`, after the preferences load, and passed to `SoundpadApp`.
-   - `scanner`: all filesystem reads, asynchronous. `scanLibrary` returns the categories, or `null` when the library folder cannot be read (the app then keeps its current library). The app replaces its library only when `sameLibrary` says it differs.
+   - `scanner`: all filesystem reads, asynchronous. `scanLibrary` returns the categories (the root category first, when the library holds loose audio files), or `null` when the library folder cannot be read (the app then keeps its current library). The app replaces its library only when `sameLibrary` says it differs.
    - `ui`: stateless layout math and painting helpers (`calculateComfortableSide`, `fitSquareToWidth`, `formatDuration`, `formatPosition`, `progressFraction`, `padColors`, `paintWave` / `paintPlayIcon` / `paintStopIcon`, `WaveIcon`, constants such as `padSpacing`).
    - `pad` / `panels`: widgets that render the state they are given and report intent through callbacks. They never touch the engine or the disk themselves (except `VolumeControls`, which calls `setVolume` / `setMuted`).
    - `theme`: the `Palette` of each theme (`Palette.dark`, `Palette.light`), `radius` / `radiusCard`, `semibold(size)` and `buildTheme(brightness)`. Read colors with `Palette.of(context)`.
@@ -107,7 +107,7 @@ windows/ linux/ macos/  # Platform runners (window title and size live here); wi
    - `app`: wires everything together. `SoundpadApp` owns the `SettingsController` and applies it to `MaterialApp`; `HomePage` holds the library, selection, search, status error and the sync timer.
 
 2. **UI Isolate**
-   - **Never block the UI isolate.** Disk scanning uses async `Directory.list` and runs at most once at a time (`_syncing` guard), every `syncInterval` (500 ms). **List each directory exactly once** per pass and pair covers through an in-memory map: a pass lists the library, each category and each category's `covers/` folder. Never `stat` or list per file.
+   - **Never block the UI isolate.** Disk scanning uses async `Directory.list` and runs at most once at a time (`_syncing` guard), every `syncInterval` (500 ms). **List each directory exactly once** per pass and pair covers through an in-memory map: a pass lists the library (which also yields the root sounds and its `covers/`), each category and each category's `covers/` folder. Never `stat` or list per file.
    - If the library grows large enough to cause jank, move scanning to an isolate (`Isolate.run`) or a file watcher instead of shortening the interval.
 
 3. **Deferred Mutations**

@@ -14,6 +14,8 @@
 
   "sidebarCategories": "Categories",
   "@sidebarCategories": { "description": "Caption above the category list." },
+  "sidebarRootCategory": "General",
+  "@sidebarRootCategory": { "description": "Name of the category holding the audio files placed directly in the sounds folder, not in a subfolder." },
   "sidebarSettings": "Settings",
   "@sidebarSettings": { "description": "Button at the bottom of the sidebar that opens the settings page." },
 
@@ -47,7 +49,7 @@
   "@settingsSoundsFolder": { "description": "Label of the sounds folder path." },
   "settingsOpenFolder": "Open folder",
   "@settingsOpenFolder": { "description": "Button that shows the sounds folder in the system file manager." },
-  "settingsSoundsFolderHint": "Each subfolder is a category, and every audio file inside it becomes a pad.",
+  "settingsSoundsFolderHint": "Each subfolder is a category, and every audio file inside it becomes a pad. Audio files placed directly in this folder go to General.",
   "@settingsSoundsFolderHint": { "description": "Explanation under the sounds folder path." },
 
   "playbackPlay": "Play",
@@ -127,11 +129,11 @@
   "coverCancel": "Cancel",
   "@coverCancel": { "description": "Button that closes the cover dialog without changes." },
 
-  "emptyNoCategoriesTitle": "No categories yet",
-  "@emptyNoCategoriesTitle": { "description": "Shown when the sounds folder has no subfolders." },
-  "emptyNoCategoriesBody": "Create subfolders with audio files (mp3, wav, ogg, flac) inside:",
-  "@emptyNoCategoriesBody": { "description": "Followed by the path of the sounds folder." },
-  "emptyCoverTip": "Put an image with the same name in a covers folder inside the category, or right-click a pad, to give it a cover.",
+  "emptyLibraryTitle": "No sounds yet",
+  "@emptyLibraryTitle": { "description": "Shown when the sounds folder has no audio files and no subfolders." },
+  "emptyLibraryBody": "Put audio files (mp3, wav, ogg, flac) in this folder, or sort them into subfolders, one per category:",
+  "@emptyLibraryBody": { "description": "Followed by the path of the sounds folder." },
+  "emptyCoverTip": "Put an image with the same name in a covers folder next to the sound, or right-click a pad, to give it a cover.",
   "@emptyCoverTip": { "description": "Tip under the empty library message." },
   "emptyFolderTitle": "This folder is empty",
   "@emptyFolderTitle": { "description": "Shown when the selected category has no sounds." },

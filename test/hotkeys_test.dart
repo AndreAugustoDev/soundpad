@@ -74,18 +74,20 @@ void main() {
       'memes/a: b #1.mp3': ctrlAltK,
       'memes/horn.mp3': const Shortcut('F6'),
       r'odd #"x"/quo"te\.wav': const Shortcut('F5'),
+      'bell.mp3': const Shortcut('F1', ctrl: true),
     };
     final written = writeShortcutsFile(bindings);
     expect(written, startsWith('#'));
+    expect(written, contains('\n"bell.mp3": Ctrl+F1\n"memes":\n'));
     expect(written, contains('"memes":\n  "a: b #1.mp3": Ctrl+Alt+K\n  "horn.mp3": F6\n'));
     expect(parseShortcutsFile(written), bindings);
 
     final invalid = <String>[];
     final parsed = parseShortcutsFile(
-      'tab:\n  a.mp3: Ctrl+Q\n  b.mp3: Ctrl+Nope\n  c.mp3: 3\nflat.mp3: F1\n',
+      'tab:\n  a.mp3: Ctrl+Q\n  b.mp3: Ctrl+Nope\n  c.mp3: 3\nflat.mp3: F1\nbad.mp3: Ctrl+Nope\n',
       onInvalid: invalid.add,
     );
-    expect(parsed, {'tab/a.mp3': const Shortcut('Q', ctrl: true)});
+    expect(parsed, {'tab/a.mp3': const Shortcut('Q', ctrl: true), 'flat.mp3': const Shortcut('F1')});
     expect(invalid, hasLength(3));
     expect(parseShortcutsFile(''), isEmpty);
     expect(parseShortcutsFile('[a, b]', onInvalid: invalid.add), isEmpty);
@@ -126,6 +128,14 @@ void main() {
       expect(bindings.bindings, isEmpty);
       expect(registrar.registered, isEmpty);
       expect(parseShortcutsFile(await file().readAsString()), isEmpty);
+    });
+
+    test('keeps the sounds placed directly in the library at the top level', () async {
+      await bindings.bind(sound('bell.mp3'), ctrlAltK);
+      expect(bindings.bindings, {'bell.mp3': ctrlAltK});
+      expect(await file().readAsString(), contains('\n"bell.mp3": Ctrl+Alt+K\n'));
+      await bindings.move(sound('bell.mp3'), sound('memes/bell.mp3'));
+      expect(bindings.bindings, {'memes/bell.mp3': ctrlAltK});
     });
 
     test('picks up edits by hand and reports refused shortcuts', () async {

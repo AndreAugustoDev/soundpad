@@ -368,7 +368,8 @@ class _HomePageState extends State<HomePage> {
     if (path == null) return null;
     for (final category in _categories) {
       for (final sound in category.sounds) {
-        if (sound.path == path) return (sound, category.name);
+        if (sound.path != path) continue;
+        return (sound, category.isRoot ? AppLocalizations.of(context).sidebarRootCategory : category.name);
       }
     }
     return null;
@@ -721,8 +722,8 @@ class _HomePageState extends State<HomePage> {
         alignment: Alignment.topCenter,
         child: EmptyState(
           icon: Icons.folder_open_outlined,
-          title: l10n.emptyNoCategoriesTitle,
-          body: l10n.emptyNoCategoriesBody,
+          title: l10n.emptyLibraryTitle,
+          body: l10n.emptyLibraryBody,
           details: [
             SelectableText(widget.soundsDir.path, style: TextStyle(fontSize: 13, color: palette.text)),
             Text(l10n.emptyCoverTip, style: TextStyle(fontSize: 13, color: palette.textMuted)),

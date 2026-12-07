@@ -37,18 +37,35 @@ void main() {
     expect(await scanSoundsInDir(Directory(p.join(root.path, 'memes'))), isEmpty);
   });
 
-  test('lists one sorted category per folder and ignores loose and nested files', () async {
+  test('lists the loose files first, then one sorted category per folder, and ignores nested files', () async {
     await touch('zeta/z.ogg');
     await touch('alpha/a.flac');
     await touch('alpha/nested/deep.mp3');
     await touch('loose.mp3');
+    await touch('notes.txt');
+    await touch('covers/loose.png');
     await Directory(p.join(root.path, 'empty')).create();
 
     final library = await scanLibrary(root);
     expect(library, isNotNull);
-    expect(library!.map((c) => c.name), ['alpha', 'empty', 'zeta']);
-    expect(library[0].sounds.map((s) => s.name), ['a']);
-    expect(library[1].sounds, isEmpty);
+    expect(library!.map((c) => c.name), [rootCategoryName, 'alpha', 'empty', 'zeta']);
+    expect(library[0].isRoot, isTrue);
+    expect(library[0].sounds, [
+      SoundItem(
+        name: 'loose',
+        path: p.join(root.path, 'loose.mp3'),
+        imagePath: p.join(root.path, 'covers', 'loose.png'),
+      ),
+    ]);
+    expect(library[1].sounds.map((s) => s.name), ['a']);
+    expect(library[2].sounds, isEmpty);
+    expect(library.skip(1).any((c) => c.isRoot), isFalse);
+  });
+
+  test('has no root category without loose files', () async {
+    await touch('memes/horn.mp3');
+    await touch('covers/orphan.png');
+    expect((await scanLibrary(root))!.map((c) => c.name), ['memes']);
   });
 
   test('reports an unreadable library as null', () async {
