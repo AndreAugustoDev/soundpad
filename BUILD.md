@@ -49,6 +49,15 @@ The release build goes to `build/windows/x64/runner/Release/` (`build/linux/x64/
 
 Wherever it is installed or extracted, the app keeps its library in a `Soundpad` folder inside the XDG music directory (`$XDG_MUSIC_DIR`, then `user-dirs.dirs`, then `~/Music`) and creates it if it is missing, and its settings in the user profile, so none of the packages below need write access to their own folder.
 
+### On GitHub
+
+The [Release workflow](.github/workflows/release.yml) runs `task check`, then `task package` on Windows, Linux (Ubuntu 24.04, x64) and macOS runners, with the Flutter version pinned in it:
+
+- **By hand**, from **Actions › Release › Run workflow** on any branch: the packages and each system's `build/symbols` come out as artifacts of the run.
+- **On a version tag**, e.g. `git tag v0.2.0 && git push origin v0.2.0`: the same, plus a **draft** GitHub release with the packages and generated notes, to review and publish on GitHub. The tag has to match the `version` in `pubspec.yaml`, or the run fails before building.
+
+Keep the symbols artifacts of every published version: they expire with the run (90 days by default).
+
 ### Windows
 
 On Windows, `task package` makes two downloads:

@@ -88,7 +88,9 @@ tasks:
       - rm -rf {{.STAGE}} {{.ZIP}}
       - mkdir -p {{.STAGE}}
       - cp -r {{.WINDOWS_RELEASE}}/. {{.STAGE}}
-      - cp LICENSE-MIT LICENSE-APACHE {{.STAGE}}
+      # One file per cp: the cp built into Task (used on Windows without Git's tools) refuses several sources.
+      - cp LICENSE-MIT {{.STAGE}}/LICENSE-MIT
+      - cp LICENSE-APACHE {{.STAGE}}/LICENSE-APACHE
       # Windows' own bsdtar writes zip archives; Task's built-in tar does not.
       - '"$SYSTEMROOT/System32/tar.exe" -a -c -f {{.ZIP}} -C {{.DIST}} Soundpad'
       - rm -rf {{.STAGE}}
