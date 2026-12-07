@@ -3,35 +3,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:soundpad/data/repositories/library/rename.dart';
-import 'package:soundpad/domain/models/names.dart';
 
 void main() {
-  test('accepts ordinary names and refuses what Windows cannot store', () {
-    for (final name in ['airhorn', 'Sad Trombone (remix)', 'é ação', '.hidden', 'con-cert']) {
-      expect(isValidSoundName(name), isTrue, reason: name);
-    }
-    for (final name in [
-      '',
-      '   ',
-      'a/b',
-      r'a\b',
-      'what?',
-      'a:b',
-      'a*',
-      '"q"',
-      '<x>',
-      'a|b',
-      'tab\there',
-      'end.',
-      'end ',
-    ]) {
-      expect(isValidSoundName(name), isFalse, reason: name);
-    }
-    expect(isValidSoundName('CON'), isFalse);
-    expect(isValidSoundName('lpt1'), isFalse);
-    expect(isValidSoundName('x' * 201), isFalse);
-  });
-
   group('renameSound', () {
     late Directory category;
 

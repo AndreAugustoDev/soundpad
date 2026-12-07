@@ -5,7 +5,7 @@ import 'package:soundpad/ui/core/localization/i18n.dart';
 import 'package:soundpad/ui/core/themes/theme.dart';
 import 'package:soundpad/ui/home/widgets/volume_controls.dart';
 
-import '../../../data/repositories/playback/audio_engine_test.dart' show FakePlayer;
+import '../../../../testing/fakes/fake_output_player.dart';
 
 void main() {
   testWidgets('VolumeControls shows a second slider while the monitor plays', (tester) async {

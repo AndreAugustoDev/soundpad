@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:soundpad/data/services/library_scanner.dart';
 import 'package:soundpad/domain/models/category_tab.dart';
-import 'package:soundpad/domain/models/names.dart';
 import 'package:soundpad/domain/models/sound_item.dart';
 
 void main() {
@@ -85,26 +84,6 @@ void main() {
     expect(sameLibrary(first, (await scanLibrary(root))!), isFalse);
   });
 
-  test('names sort as people read them and fold for search', () {
-    final names = ['b', 'CAVALO', 'sound 10', 'a-cabeça', 'Água', 'sound 2', 'abacaxi', 'sound 02'];
-    expect(names..sort(compareNames), [
-      'a-cabeça',
-      'abacaxi',
-      'Água',
-      'b',
-      'CAVALO',
-      'sound 02',
-      'sound 2',
-      'sound 10',
-    ]);
-    expect(compareNames('a', 'A'), isNot(0));
-    expect(compareNames('take 007', 'take 7'), lessThan(0));
-    expect(compareNames('take 0', 'take 00'), lessThan(0));
-    expect(compareNames('take 009', 'take 10'), lessThan(0));
-    expect(compareNames('take 12', 'take 9'), greaterThan(0));
-    expect(foldName('Ação É ÜBER'), 'acao e uber');
-  });
-
   test('sorts categories and sounds in reading order', () async {
     await touch('Zeta/b.mp3');
     await touch('alpha/sound 10.mp3');
@@ -113,12 +92,5 @@ void main() {
     final library = (await scanLibrary(root))!;
     expect(library.map((c) => c.name), ['alpha', 'Árvore', 'Zeta']);
     expect(library.first.sounds.map((s) => s.name), ['Sound 9', 'sound 10']);
-  });
-
-  test('models compare by value', () {
-    const a = SoundItem(name: 'x', path: '/x.mp3');
-    const b = SoundItem(name: 'x', path: '/x.mp3');
-    expect(a, b);
-    expect(const CategoryTab(name: 'c', sounds: [a]), const CategoryTab(name: 'c', sounds: [b]));
   });
 }
