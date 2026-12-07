@@ -1,27 +1,18 @@
-/// The main window: library sync, playback wiring, search, shortcuts and deferred actions.
+/// The main window: sidebar, search row, pad grid and the bottom bars, drawn from a [HomeViewModel].
 library;
 
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
 import '../../../data/repositories/library/covers.dart';
-import '../../../data/repositories/library/rename.dart';
 import '../../../data/repositories/playback/audio_engine.dart';
-import '../../../data/repositories/shortcuts/hotkey_bindings.dart';
-import '../../../data/repositories/shortcuts/shortcuts_file.dart';
 import '../../../data/services/hotkeys/system_hotkeys.dart';
-import '../../../data/services/library_scanner.dart';
-import '../../../domain/models/category_tab.dart';
-import '../../../domain/models/names.dart';
 import '../../../domain/models/shortcut.dart';
 import '../../../domain/models/sound_item.dart';
-import '../../../utils/io.dart';
 import '../../core/localization/i18n.dart';
 import '../../core/themes/theme.dart';
 import '../../pad_menu/widgets/cover_dialog.dart';
@@ -30,8 +21,8 @@ import '../../pad_menu/widgets/rename_dialog.dart';
 import '../../pad_menu/widgets/shortcut_dialog.dart';
 import '../../settings/view_model/settings_view_model.dart';
 import '../../settings/widgets/settings_screen.dart';
+import '../view_model/home_view_model.dart';
 import '../view_model/pad_action.dart';
-import '../view_model/status_error.dart';
 import 'bottom_bars.dart';
 import 'empty_state.dart';
 import 'pad_layout.dart';
@@ -40,13 +31,8 @@ import 'sidebar.dart';
 import 'sound_pad.dart';
 import 'volume_controls.dart';
 
-final Logger _log = Logger('app');
-
 /// Space between the search row and the pads.
 const double _gridTopGap = 12;
-
-/// How often the library is compared with the disk.
-const Duration syncInterval = Duration(milliseconds: 500);
 
 /// Whether shortcuts use ⌘ instead of Ctrl.
 bool get _useMeta => defaultTargetPlatform == TargetPlatform.macOS;
@@ -58,6 +44,9 @@ final SingleActivator searchShortcut = SingleActivator(LogicalKeyboardKey.keyF, 
 final SingleActivator settingsShortcut = SingleActivator(LogicalKeyboardKey.comma, control: !_useMeta, meta: _useMeta);
 
 /// The main window: sidebar, search row, pad grid and the bottom bars.
+///
+/// Its [HomeViewModel] holds the library and carries out what the user asks; the screen shows it, asks through
+/// dialogs and turns pad clicks and menu entries into [PadAction]s.
 class HomeScreen extends StatefulWidget {
   /// Creates the page for the library chosen in [settings], following it when it changes.
   const HomeScreen({super.key, required this.audio, required this.settings, this.hotkeys = const NoHotkeys()});
@@ -76,169 +65,39 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  AudioEngine get _audio => widget.audio;
+  late final HomeViewModel _model = HomeViewModel(
+    audio: widget.audio,
+    settings: widget.settings,
+    registrar: widget.hotkeys,
+  );
   final TextEditingController _search = TextEditingController();
   final FocusNode _searchFocus = FocusNode(debugLabel: 'search');
-  Timer? _syncTimer;
-  bool _syncing = false;
-
-  /// Set when a sync is asked for while one runs: that pass may have read the disk before the change it should
-  /// show, so another one follows.
-  bool _resync = false;
-
-  /// Pauses the disk polling while the window is hidden, as when minimized.
-  late final AppLifecycleListener _lifecycle;
-
-  /// The sounds shown for a library, selection and search, kept until one of them changes.
-  ({Object key, List<SoundItem> sounds})? _visible;
 
   /// The comfortable pad side measured for a list of sounds and text scale, kept until either changes.
   ({List<SoundItem> sounds, TextScaler scaler, double side})? _measured;
-  List<CategoryTab> _categories = const [];
-  int _selected = 0;
-  StatusError? _statusError;
 
-  /// The library shown, which follows [SettingsViewModel.library].
-  late Directory _library = widget.settings.library;
-
-  /// The sounds' keyboard shortcuts, kept in step with the library's shortcuts file.
-  late final HotkeyBindings _hotkeys = HotkeyBindings(
-    library: _library.path,
-    registrar: widget.hotkeys,
-    onPressed: _onHotkey,
-  );
-
-  /// Bumped when the app replaces a cover, so pads reload images whose path did not change.
-  int _coverRevision = 0;
-
-  String get _query => _search.text.trim();
+  AudioEngine get _audio => widget.audio;
 
   @override
   void initState() {
     super.initState();
-    _search.addListener(() => setState(() {}));
+    _search.addListener(() => _model.query = _search.text);
+    _model.addListener(_onModel);
     HardwareKeyboard.instance.addHandler(_onKey);
-    _lifecycle = AppLifecycleListener(onStateChange: _onLifecycle);
-    widget.settings.addListener(_onSettings);
-    unawaited(_start());
+    unawaited(_model.start());
   }
 
-  /// Shows the new library when the settings switch it: the old one's sounds, shortcuts and errors go away.
-  void _onSettings() {
-    final library = widget.settings.library;
-    if (p.equals(library.path, _library.path)) return;
-    setState(() {
-      _library = library;
-      _categories = const [];
-      _selected = 0;
-      _statusError = null;
-    });
-    unawaited(_switchLibrary());
-  }
-
-  Future<void> _switchLibrary() async {
-    await _hotkeys.switchLibrary(_library.path);
-    if (mounted) await _start();
-  }
-
-  /// Creates the sounds folder if needed, loads the library and starts polling the disk.
-  Future<void> _start() async {
-    final dir = _library;
-    try {
-      if (!await dir.exists()) await dir.create(recursive: true);
-    } on FileSystemException catch (err) {
-      _log.severe('Failed to create sounds directory ${dir.path}', err);
-      if (mounted) setState(() => _statusError = CreateFolderError(dir.path, err.detail));
-    }
-    await _syncLibrary();
-    if (mounted) _startPolling();
-  }
-
-  void _startPolling() {
-    _syncTimer?.cancel();
-    _syncTimer = Timer.periodic(syncInterval, (_) => _syncLibrary(requested: false));
-  }
-
-  /// Stops reading the disk while the window is hidden, and catches up as soon as it shows again.
-  void _onLifecycle(AppLifecycleState state) {
-    switch (state) {
-      case AppLifecycleState.hidden || AppLifecycleState.paused || AppLifecycleState.detached:
-        _syncTimer?.cancel();
-        _syncTimer = null;
-      case AppLifecycleState.resumed || AppLifecycleState.inactive:
-        if (_syncTimer != null) return;
-        unawaited(_syncLibrary());
-        _startPolling();
-    }
-  }
-
-  /// Rescans the library and keeps the same category selected, tracked by name.
-  ///
-  /// A [requested] sync, as after a rename, runs again when it finds a pass under way, since that pass may have
-  /// read the disk before the change; a timer tick ([requested] `false`) is simply skipped.
-  Future<void> _syncLibrary({bool requested = true}) async {
-    if (_syncing) {
-      if (requested) _resync = true;
-      return;
-    }
-    _syncing = true;
-    try {
-      do {
-        _resync = false;
-        await _syncOnce();
-      } while (_resync && mounted);
-    } finally {
-      _syncing = false;
-    }
-  }
-
-  Future<void> _syncOnce() async {
-    // Picks up edits made to the shortcuts file by hand.
-    await _hotkeys.reload();
-    final library = _library;
-    final scanned = await scanLibrary(library);
-    // A pass that started before a library switch read the old one; the pass that follows reads the new one.
-    if (!mounted || library != _library || scanned == null || sameLibrary(scanned, _categories)) return;
-    final selectedName = _selected < _categories.length ? _categories[_selected].name : null;
-    setState(() {
-      _categories = scanned;
-      final restored = scanned.indexWhere((c) => c.name == selectedName);
-      _selected = restored >= 0 ? restored : _selected.clamp(0, scanned.isEmpty ? 0 : scanned.length - 1);
-    });
-  }
+  void _onModel() => setState(() {});
 
   @override
   void dispose() {
-    _syncTimer?.cancel();
-    _lifecycle.dispose();
-    widget.settings.removeListener(_onSettings);
     HardwareKeyboard.instance.removeHandler(_onKey);
-    _hotkeys.dispose();
+    _model
+      ..removeListener(_onModel)
+      ..dispose();
     _search.dispose();
     _searchFocus.dispose();
     super.dispose();
-  }
-
-  /// Sounds to display: search matches from every category, ignoring case and accents, or the selected category.
-  ///
-  /// The same list comes back until the library, the selection or the search change, so [_preferredSide] can
-  /// skip measuring it again.
-  List<SoundItem> _visibleSounds() {
-    final query = foldName(_query);
-    final key = (_categories, _selected, query);
-    if (_visible case (key: final cached, :final sounds) when cached == key) return sounds;
-    final List<SoundItem> sounds;
-    if (query.isEmpty) {
-      sounds = _selected < _categories.length ? _categories[_selected].sounds : const [];
-    } else {
-      sounds = [
-        for (final category in _categories)
-          for (final sound in category.sounds)
-            if (foldName(sound.name).contains(query)) sound,
-      ];
-    }
-    _visible = (key: key, sounds: sounds);
-    return sounds;
   }
 
   /// [calculateComfortableSide] of [sounds], measured once per list and text scale.
@@ -256,157 +115,40 @@ class _HomeScreenState extends State<HomeScreen> {
     return side;
   }
 
-  /// The active track and the name of its category, looked up in the library.
-  (SoundItem, String)? _playingSound() {
-    final path = _audio.currentPath;
-    if (path == null) return null;
-    for (final category in _categories) {
-      for (final sound in category.sounds) {
-        if (sound.path != path) continue;
-        return (sound, category.isRoot ? context.t.sidebar.rootCategory : category.name);
-      }
-    }
-    return null;
-  }
-
-  /// Applies an action collected from the grid or a menu, after rendering.
+  /// Applies an action collected from the grid or a menu, after rendering, asking through a dialog first when it
+  /// needs an answer.
   Future<void> _apply(PadAction action) async {
     switch (action) {
       case PlayAction(:final path):
-        await _audio.play(path);
+        await _model.play(path);
       case StopAction():
-        await _audio.stop();
+        await _model.stop();
       case AskDeleteAction(:final path):
-        if (await _confirmDelete(path)) await _deleteSound(path);
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (_) => DeleteDialog(path: path),
+        );
+        if (confirmed ?? false) await _model.delete(path);
       case AskCoverAction(:final path):
         final source = await showDialog<CoverSource>(context: context, builder: (_) => const CoverDialog());
-        if (source != null) await _setCover(path, () => setCover(path, source));
+        if (source != null) await _model.replaceCover(path, source);
       case AskRenameAction(:final path):
         final name = await showDialog<String>(
           context: context,
           builder: (_) => RenameDialog(name: p.basenameWithoutExtension(path), extension: p.extension(path)),
         );
-        if (name != null) await _renameSound(path, name);
+        if (name != null) await _model.rename(path, name);
       case AskShortcutAction(:final path):
-        await _askShortcut(path);
+        final result = await _model.withShortcutsPaused(
+          () async => mounted
+              ? await showDialog<({Shortcut? shortcut})>(
+                  context: context,
+                  builder: (_) => ShortcutDialog(path: path, bindings: _model.hotkeys),
+                )
+              : null,
+        );
+        if (result != null) await _model.bindShortcut(path, result.shortcut);
     }
-  }
-
-  /// A shortcut was pressed: plays the sound at [libraryPath] inside the library, or stops it if it is playing.
-  void _onHotkey(String libraryPath) {
-    final wanted = libraryPath.toLowerCase();
-    for (final category in _categories) {
-      for (final sound in category.sounds) {
-        if (libraryKey(_library.path, sound.path).toLowerCase() != wanted) continue;
-        unawaited(_apply(_audio.currentPath == sound.path ? const StopAction() : PlayAction(sound.path)));
-        return;
-      }
-    }
-    _log.warning('Shortcut pressed for $libraryPath, which is not in the library');
-  }
-
-  /// Asks for a key combination for the sound at [path], with the shortcuts off meanwhile so its keys reach the
-  /// dialog, then binds it.
-  Future<void> _askShortcut(String path) async {
-    await _hotkeys.pause();
-    final ({Shortcut? shortcut})? result;
-    try {
-      if (!mounted) return;
-      result = await showDialog<({Shortcut? shortcut})>(
-        context: context,
-        builder: (_) => ShortcutDialog(path: path, bindings: _hotkeys),
-      );
-    } finally {
-      await _hotkeys.resume();
-    }
-    if (result == null) return;
-    await _bindShortcut(path, result.shortcut);
-  }
-
-  /// Binds [shortcut] to the sound at [path] (or unbinds it when `null`), showing why it failed if it did.
-  Future<void> _bindShortcut(String path, Shortcut? shortcut) async {
-    try {
-      await _hotkeys.bind(path, shortcut);
-    } on FileSystemException catch (err) {
-      _log.severe('Failed to save the shortcuts', err);
-      _showShortcutsSaveError(err);
-      return;
-    }
-    if (shortcut == null) return;
-    final failure = _hotkeys.failures[libraryKey(_library.path, path)];
-    if (failure != null && mounted) {
-      final keys = shortcut.label(defaultTargetPlatform);
-      setState(() => _statusError = ShortcutError(path, ShortcutProblem.unavailable, failure, keys: keys));
-    }
-  }
-
-  /// Shows in the status bar that the shortcuts file could not be written, as [err] says.
-  void _showShortcutsSaveError(FileSystemException err) {
-    if (!mounted) return;
-    final file = p.join(_library.path, shortcutsFileName);
-    setState(() => _statusError = ShortcutError(file, ShortcutProblem.save, err.detail));
-  }
-
-  /// Renames the sound at [path] to [name], stopping it first if it is playing, then shows the result.
-  Future<void> _renameSound(String path, String name) async {
-    // The output streams the file from disk, which keeps it open.
-    if (_audio.currentPath == path) await _audio.stop();
-    String? renamed;
-    try {
-      renamed = await renameSound(path, name);
-    } on RenameException catch (err) {
-      // The audio file may have moved even though a cover did not: its shortcut must follow it all the same.
-      renamed = err.renamedTo;
-      final detail = err.problem == RenameProblem.exists ? name : err.detail;
-      if (mounted) setState(() => _statusError = RenameError(path, err.problem, detail));
-    }
-    if (renamed != null) {
-      try {
-        await _hotkeys.move(path, renamed);
-      } on FileSystemException catch (err) {
-        _log.severe('Renamed $path but failed to save its shortcut', err);
-        _showShortcutsSaveError(err);
-      }
-    }
-    await _syncLibrary();
-  }
-
-  /// Runs [save], which writes a cover for [path], then shows the new cover or the failure.
-  Future<void> _setCover(String path, Future<String> Function() save) async {
-    try {
-      await save();
-    } on CoverException catch (err) {
-      if (mounted) setState(() => _statusError = CoverError(path, err.problem, err.detail));
-      return;
-    }
-    // The decoded image of a replaced file with the same name would otherwise stay on screen.
-    imageCache
-      ..clear()
-      ..clearLiveImages();
-    if (mounted) setState(() => _coverRevision++);
-    await _syncLibrary();
-  }
-
-  /// Shows the delete confirmation dialog; `true` when the user confirms.
-  Future<bool> _confirmDelete(String path) async =>
-      await showDialog<bool>(
-        context: context,
-        builder: (_) => DeleteDialog(path: path),
-      ) ??
-      false;
-
-  /// Permanently deletes [path] from disk, stopping it first if it is playing.
-  Future<void> _deleteSound(String path) async {
-    if (_audio.currentPath == path) await _audio.stop();
-    try {
-      await File(path).delete();
-      _log.info('Deleted sound file $path');
-      if (_hotkeys.shortcutOf(path) != null) await _bindShortcut(path, null);
-    } on FileSystemException catch (err) {
-      _log.severe('Failed to delete sound file $path', err);
-      if (mounted) setState(() => _statusError = DeleteError(path, err.detail));
-    }
-    await _syncLibrary();
   }
 
   /// Shows a pad's context menu at [position] and applies the chosen entry.
@@ -458,7 +200,7 @@ class _HomeScreenState extends State<HomeScreen> {
           child: _MenuEntry(
             icon: Icons.keyboard_outlined,
             label: t.shortcut.menu,
-            trailing: _hotkeys.shortcutOf(sound.path)?.label(defaultTargetPlatform),
+            trailing: _model.shortcutOf(sound.path)?.label(defaultTargetPlatform),
           ),
         ),
         const PopupMenuDivider(),
@@ -510,23 +252,23 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    final searching = _query.isNotEmpty;
+    final searching = _model.query.isNotEmpty;
 
     return Scaffold(
       body: ListenableBuilder(
-        listenable: Listenable.merge([_audio, _hotkeys]),
+        listenable: _audio,
         builder: (context, _) {
-          final playing = _playingSound();
+          final playing = _model.playingSound();
           return Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Sidebar(
-                categories: _categories,
-                selected: _selected,
+                categories: _model.categories,
+                selected: _model.selected,
                 searching: searching,
                 onSelect: (index) {
                   // Picking a category leaves the search, since search results ignore the selection.
-                  setState(() => _selected = index);
+                  _model.select(index);
                   _search.clear();
                 },
                 onOpenSettings: () => unawaited(_openSettings()),
@@ -565,12 +307,16 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
                     ),
-                    if (_statusError case final error?)
-                      StatusBar(message: error.message(t), onDismiss: () => setState(() => _statusError = null)),
+                    if (_model.statusError case final error?)
+                      StatusBar(message: error.message(t), onDismiss: _model.dismissError),
                     if (_audio.isPlaying)
                       NowPlayingBar(
                         sound: playing?.$1,
-                        category: playing?.$2 ?? '',
+                        category: switch (playing?.$2) {
+                          null => '',
+                          final category when category.isRoot => t.sidebar.rootCategory,
+                          final category => category.name,
+                        },
                         progress: _audio.progress,
                         onStop: () => unawaited(_audio.stop()),
                       ),
@@ -589,7 +335,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final t = context.t;
     final palette = Palette.of(context);
 
-    if (_categories.isEmpty) {
+    if (_model.categories.isEmpty) {
       return Align(
         alignment: Alignment.topCenter,
         child: EmptyState(
@@ -597,25 +343,25 @@ class _HomeScreenState extends State<HomeScreen> {
           title: t.empty.libraryTitle,
           body: t.empty.libraryBody,
           details: [
-            SelectableText(_library.path, style: TextStyle(fontSize: 13, color: palette.text)),
+            SelectableText(_model.library.path, style: TextStyle(fontSize: 13, color: palette.text)),
             Text(t.empty.coverTip, style: TextStyle(fontSize: 13, color: palette.textMuted)),
           ],
         ),
       );
     }
 
-    final sounds = _visibleSounds();
+    final sounds = _model.visibleSounds();
 
     if (sounds.isEmpty) {
       return Align(
         alignment: Alignment.topCenter,
         child: Padding(
           padding: const EdgeInsets.only(top: _gridTopGap),
-          child: _query.isEmpty
+          child: _model.query.isEmpty
               ? EmptyState(title: t.empty.folderTitle, body: t.empty.folderBody)
               : EmptyState(
                   title: t.empty.noMatchesTitle,
-                  body: t.empty.noMatchesBody(query: _query),
+                  body: t.empty.noMatchesBody(query: _model.query),
                 ),
         ),
       );
@@ -642,15 +388,14 @@ class _HomeScreenState extends State<HomeScreen> {
                 itemBuilder: (context, index) {
                   final sound = sounds[index];
                   final isPlaying = sound.path == playingPath;
-                  final shortcut = _hotkeys.shortcutOf(sound.path);
+                  final shortcut = _model.shortcutOf(sound.path);
                   return SoundPad(
                     key: ValueKey(sound.path),
                     sound: sound,
                     side: fit.side,
-                    coverRevision: _coverRevision,
+                    coverRevision: _model.coverRevision,
                     shortcut: shortcut?.label(defaultTargetPlatform),
-                    shortcutFailed:
-                        shortcut != null && _hotkeys.failures.containsKey(libraryKey(_library.path, sound.path)),
+                    shortcutFailed: shortcut != null && _model.shortcutFailed(sound.path),
                     isPlaying: isPlaying,
                     progress: _audio.progress,
                     onTap: () => unawaited(_apply(isPlaying ? const StopAction() : PlayAction(sound.path))),
