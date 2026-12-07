@@ -282,5 +282,14 @@ ThemeData buildTheme(Brightness brightness) {
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(foregroundColor: p.text, shape: shapeSmall),
     ),
+    filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(shape: shapeSmall)),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: p.text,
+        side: BorderSide(color: p.border),
+        shape: shapeSmall,
+      ),
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(style: SegmentedButton.styleFrom(shape: shapeSmall)),
   );
 }

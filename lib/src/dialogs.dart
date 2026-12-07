@@ -131,11 +131,7 @@ class _CoverDialogState extends State<CoverDialog> {
       ),
       actions: [
         TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(t.cover.cancel)),
-        FilledButton(
-          onPressed: _source == null ? null : _submit,
-          style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius))),
-          child: Text(t.cover.confirm),
-        ),
+        FilledButton(onPressed: _source == null ? null : _submit, child: Text(t.cover.confirm)),
       ],
     );
   }
@@ -216,11 +212,7 @@ class _RenameDialogState extends State<RenameDialog> {
       ),
       actions: [
         TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(t.rename.cancel)),
-        FilledButton(
-          onPressed: _valid ? _submit : null,
-          style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius))),
-          child: Text(t.rename.confirm),
-        ),
+        FilledButton(onPressed: _valid ? _submit : null, child: Text(t.rename.confirm)),
       ],
     );
   }
@@ -342,7 +334,6 @@ class _ShortcutDialogState extends State<ShortcutDialog> {
         TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(t.shortcut.cancel)),
         FilledButton(
           onPressed: _canSave ? () => Navigator.of(context).pop((shortcut: recorded)) : null,
-          style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius))),
           child: Text(t.shortcut.confirm),
         ),
       ],
@@ -382,11 +373,7 @@ class DeleteDialog extends StatelessWidget {
           onPressed: () => Navigator.of(context).pop(true),
           icon: const Icon(Icons.delete_outline, size: 18),
           label: Text(t.delete.confirm),
-          style: FilledButton.styleFrom(
-            backgroundColor: palette.danger,
-            foregroundColor: Colors.white,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius)),
-          ),
+          style: FilledButton.styleFrom(backgroundColor: palette.danger, foregroundColor: Colors.white),
         ),
       ],
     );

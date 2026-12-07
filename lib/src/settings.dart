@@ -440,11 +440,6 @@ class _SoundsFolderState extends State<_SoundsFolder> {
           onPressed: () => unawaited(_open()),
           icon: const Icon(Icons.folder_open_outlined, size: 16),
           label: Text(t.settings.openFolder),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: palette.text,
-            side: BorderSide(color: palette.border),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius)),
-          ),
         ),
         if (_error case final error?) ...[
           const SizedBox(height: 6),
@@ -571,7 +566,6 @@ class _ThemePicker extends StatelessWidget {
         selected: {value},
         showSelectedIcon: false,
         onSelectionChanged: (selection) => onChanged(selection.first),
-        style: SegmentedButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius))),
       ),
     );
   }
