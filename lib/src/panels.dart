@@ -518,7 +518,7 @@ class NowPlayingBar extends StatelessWidget {
                             ),
                     ),
                     const SizedBox(width: 10),
-                    if (position.total != null) Text(formatDuration(position.total!), style: timeStyle),
+                    if (position.total case final total?) Text(formatDuration(total), style: timeStyle),
                   ],
                 );
               },

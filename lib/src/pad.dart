@@ -99,18 +99,19 @@ class _SoundPadState extends State<SoundPad> {
     const borderRadius = BorderRadius.all(Radius.circular(radiusCard));
     final placeholder = ColoredBox(color: colors.fill);
 
-    final background = hasCover
-        ? Image(
-            image: CoverImage(
-              sound.imagePath!,
-              (widget.side * MediaQuery.devicePixelRatioOf(context)).round(),
-              revision: widget.coverRevision,
-            ),
-            fit: BoxFit.cover,
-            gaplessPlayback: true,
-            errorBuilder: (_, _, _) => placeholder,
-          )
-        : placeholder;
+    final background = switch (sound.imagePath) {
+      final imagePath? => Image(
+        image: CoverImage(
+          imagePath,
+          (widget.side * MediaQuery.devicePixelRatioOf(context)).round(),
+          revision: widget.coverRevision,
+        ),
+        fit: BoxFit.cover,
+        gaplessPlayback: true,
+        errorBuilder: (_, _, _) => placeholder,
+      ),
+      null => placeholder,
+    };
 
     return Semantics(
       button: true,
@@ -358,7 +359,10 @@ class _PadIconPainter extends CustomPainter {
     }
 
     if (isPlaying) {
-      final time = position == null ? null : formatPosition(position!.elapsed, position!.total);
+      final time = switch (position) {
+        final position? => formatPosition(position.elapsed, position.total),
+        null => null,
+      };
       final showTime = time != null && !hasCover;
       final iconCenter = showTime ? center - Offset(0, iconSide * 0.35) : center;
       paintStopIcon(canvas, iconCenter, iconSide * 0.7, accent);
