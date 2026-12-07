@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
-import 'package:soundpad/src/folders.dart';
+import 'package:soundpad/data/services/folders.dart';
 
 void main() {
   final home = p.join(p.rootPrefix(p.current), 'home', 'ana');

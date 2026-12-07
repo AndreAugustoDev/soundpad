@@ -8,11 +8,11 @@ import 'package:flutter/foundation.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'data/repositories/playback/audio_engine.dart';
+import 'data/services/folders.dart';
+import 'data/services/hotkeys/system_hotkeys.dart';
+import 'data/services/preferences.dart';
 import 'src/app.dart';
-import 'src/audio.dart';
-import 'src/folders.dart';
-import 'src/hotkeys.dart';
-import 'src/preferences.dart';
 import 'src/theme.dart';
 import 'utils/logging.dart';
 

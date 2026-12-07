@@ -5,10 +5,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
-import 'package:soundpad/src/audio.dart';
+import 'package:soundpad/data/repositories/library/relocate.dart';
+import 'package:soundpad/data/repositories/playback/audio_engine.dart';
+import 'package:soundpad/data/services/preferences.dart';
 import 'package:soundpad/src/i18n.dart';
-import 'package:soundpad/src/preferences.dart';
-import 'package:soundpad/src/relocate.dart';
 import 'package:soundpad/src/settings.dart';
 import 'package:soundpad/src/theme.dart';
 

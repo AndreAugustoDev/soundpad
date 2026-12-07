@@ -13,12 +13,13 @@ import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
+import '../data/repositories/library/covers.dart';
+import '../data/repositories/shortcuts/hotkey_bindings.dart';
+import '../data/repositories/shortcuts/shortcuts_file.dart';
+import '../data/services/library_scanner.dart';
 import '../domain/models/names.dart';
 import '../domain/models/shortcut.dart';
-import 'covers.dart';
-import 'hotkeys.dart';
 import 'i18n.dart';
-import 'scanner.dart';
 import 'theme.dart';
 
 final Logger _log = Logger('dialogs');

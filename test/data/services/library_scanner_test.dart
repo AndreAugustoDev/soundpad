@@ -2,10 +2,10 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+import 'package:soundpad/data/services/library_scanner.dart';
 import 'package:soundpad/domain/models/category_tab.dart';
 import 'package:soundpad/domain/models/names.dart';
 import 'package:soundpad/domain/models/sound_item.dart';
-import 'package:soundpad/src/scanner.dart';
 
 void main() {
   late Directory root;

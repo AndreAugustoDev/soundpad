@@ -3,8 +3,10 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+import 'package:soundpad/data/repositories/shortcuts/hotkey_bindings.dart';
+import 'package:soundpad/data/repositories/shortcuts/shortcuts_file.dart';
+import 'package:soundpad/data/services/hotkeys/system_hotkeys.dart';
 import 'package:soundpad/domain/models/shortcut.dart';
-import 'package:soundpad/src/hotkeys.dart';
 
 /// Records what is registered and refuses the shortcuts in [taken].
 class FakeRegistrar implements HotkeyRegistrar {

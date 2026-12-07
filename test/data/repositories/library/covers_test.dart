@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
-import 'package:soundpad/src/covers.dart';
+import 'package:soundpad/data/repositories/library/covers.dart';
 
 /// The first bytes of a PNG, enough for [sniffImageExtension].
 const List<int> png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0];

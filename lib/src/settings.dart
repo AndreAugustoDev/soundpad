@@ -12,12 +12,12 @@ import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
-import 'audio.dart';
+import '../data/repositories/library/relocate.dart';
+import '../data/repositories/playback/audio_engine.dart';
+import '../data/services/folders.dart' as folders;
+import '../data/services/preferences.dart';
 import 'dialogs.dart';
-import 'folders.dart' as folders;
 import 'i18n.dart' as i18n;
-import 'preferences.dart';
-import 'relocate.dart';
 import 'theme.dart';
 
 final Logger _log = Logger('settings');

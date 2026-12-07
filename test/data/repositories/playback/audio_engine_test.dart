@@ -1,7 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:soundpad/src/audio.dart';
+import 'package:soundpad/data/repositories/playback/audio_engine.dart';
+import 'package:soundpad/data/services/audio/output_player.dart';
 
 /// Records what the engine asks of a player and lets the test emit its events.
 class FakePlayer implements OutputPlayer {

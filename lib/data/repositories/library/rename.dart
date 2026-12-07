@@ -8,9 +8,9 @@ import 'dart:io';
 import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
 
-import '../domain/models/names.dart';
-import '../utils/io.dart';
-import 'scanner.dart';
+import '../../../domain/models/names.dart';
+import '../../../utils/io.dart';
+import '../../services/library_scanner.dart';
 
 final Logger _log = Logger('rename');
 

@@ -1,13 +1,15 @@
-/// Audio engine: playback lifecycle, volume and mute of each player, position, the output device, and the monitor player that
-/// repeats each sound on the default device while another device is chosen. Players run on libmpv (`media_kit`)
-/// behind [OutputPlayer], so tests can stand in for them.
+/// Audio engine: playback lifecycle, volume and mute of each player, position, the output device, and the monitor
+/// player that repeats each sound on the default device while another device is chosen. Players run behind
+/// [OutputPlayer] (libmpv in the app), so tests can stand in for them.
 library;
 
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:logging/logging.dart';
-import 'package:media_kit/media_kit.dart';
+
+import '../../services/audio/mpv_player.dart';
+import '../../services/audio/output_player.dart';
 
 final Logger _log = Logger('audio');
 
@@ -24,10 +26,6 @@ typedef PlaybackPosition = ({Duration elapsed, Duration? total});
 /// Volume of one player in `0.0..1.0` and whether it is muted.
 typedef VolumeLevels = ({double volume, bool muted});
 
-/// An output device: the backend's [id] (`wasapi/{..}` for mpv, with its driver before the slash) and the
-/// system's [name] for it, which is what the user sees and what is saved.
-typedef OutputDevice = ({String id, String name});
-
 /// The output device could not be listed or switched, with the backend's [detail].
 final class AudioDeviceException implements Exception {
   /// Creates the exception described by [detail].
@@ -38,117 +36,6 @@ final class AudioDeviceException implements Exception {
 
   @override
   String toString() => 'AudioDeviceException($detail)';
-}
-
-/// One player on one output device: the part of the audio backend that [AudioEngine] uses.
-abstract interface class OutputPlayer {
-  /// The output devices the backend knows, without the system default; empty until it has listed them.
-  List<OutputDevice> get devices;
-
-  /// Emits the device list each time it changes.
-  Stream<List<OutputDevice>> get deviceChanges;
-
-  /// Position in the open file.
-  Duration get position;
-
-  /// Length of the open file, or `null` while unknown.
-  Duration? get duration;
-
-  /// Emits when the open file plays to its end.
-  Stream<void> get finished;
-
-  /// Emits the cause when the open file cannot play at all, as for a missing or unreadable file.
-  Stream<String> get failures;
-
-  /// Opens the file at [path] and plays it from the start, replacing the file playing.
-  Future<void> open(String path);
-
-  /// Stops and closes the open file.
-  Future<void> stop();
-
-  /// Sets the volume, from 0 (silent) to 1.
-  Future<void> setVolume(double volume);
-
-  /// Plays through the device with [id] from now on, or the system default when it is `null`.
-  Future<void> setDevice(String? id);
-
-  /// Frees the player.
-  Future<void> dispose();
-}
-
-/// [OutputPlayer] on a libmpv `Player`, tuned for short local sounds: no video and no cache.
-final class MpvPlayer implements OutputPlayer {
-  MpvPlayer._(this._player);
-
-  /// Log prefixes of the mpv errors that mean the file cannot play: `cplayer` for an unknown format, `file` and
-  /// `stream` for a file that cannot be opened. Other errors, such as a damaged frame, leave playback running.
-  static const Set<String> fatalLogPrefixes = {'cplayer', 'file', 'stream'};
-
-  /// Loads libmpv, once per process; throws when it is missing.
-  static void ensureInitialized() => MediaKit.ensureInitialized();
-
-  /// Creates a player; call [ensureInitialized] first.
-  static Future<MpvPlayer> create() async {
-    final player = Player(configuration: const PlayerConfiguration(title: 'Soundpad', pitch: false));
-    if (player.platform case final NativePlayer native) {
-      for (final MapEntry(:key, :value) in const {
-        'vid': 'no',
-        'cache': 'no',
-        'cache-on-disk': 'no',
-        'audio-client-name': 'Soundpad',
-      }.entries) {
-        await native.setProperty(key, value);
-      }
-    }
-    return MpvPlayer._(player);
-  }
-
-  final Player _player;
-
-  static List<OutputDevice> _convert(List<AudioDevice> devices) => [
-    for (final device in devices)
-      if (device.name != AudioDevice.auto().name)
-        (id: device.name, name: device.description.isEmpty ? device.name : device.description),
-  ];
-
-  @override
-  List<OutputDevice> get devices => _convert(_player.state.audioDevices);
-
-  @override
-  Stream<List<OutputDevice>> get deviceChanges => _player.stream.audioDevices.map(_convert);
-
-  @override
-  Duration get position => _player.state.position;
-
-  @override
-  Duration? get duration {
-    final duration = _player.state.duration;
-    return duration > Duration.zero ? duration : null;
-  }
-
-  @override
-  Stream<void> get finished => _player.stream.completed.where((completed) => completed);
-
-  @override
-  Stream<String> get failures => _player.stream.log
-      .where((log) => log.level == 'error' && fatalLogPrefixes.contains(log.prefix))
-      .map((log) => log.text.trim());
-
-  @override
-  Future<void> open(String path) => _player.open(Media(path));
-
-  @override
-  Future<void> stop() => _player.stop();
-
-  // mpv's volume is a percentage.
-  @override
-  Future<void> setVolume(double volume) => _player.setVolume(volume * 100);
-
-  @override
-  Future<void> setDevice(String? id) => _player.setAudioDevice(id == null ? AudioDevice.auto() : AudioDevice(id, ''));
-
-  @override
-  Future<void> dispose() => _player.dispose();
 }
 
 /// Owns the audio output and the active track: one track plays at a time.
