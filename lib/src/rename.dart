@@ -44,8 +44,9 @@ enum RenameProblem {
 
 /// A sound that could not be renamed, with the [problem] and the operating system's [detail].
 final class RenameException implements Exception {
-  /// Creates the exception for [problem], described by [detail].
-  const RenameException(this.problem, [this.detail = '']);
+  /// Creates the exception for [problem], described by [detail]; [renamedTo] is the audio file's new path when it
+  /// moved and only its covers did not.
+  const RenameException(this.problem, [this.detail = '', this.renamedTo]);
 
   /// What went wrong.
   final RenameProblem problem;
@@ -53,15 +54,20 @@ final class RenameException implements Exception {
   /// The cause, from the operating system; empty when [problem] says it all.
   final String detail;
 
+  /// The audio file's new path when it was renamed but one of its covers was not; `null` when the audio file
+  /// kept its name. Whatever refers to the sound by path must follow it then.
+  final String? renamedTo;
+
   @override
-  String toString() => 'RenameException(${problem.name}: $detail)';
+  String toString() => 'RenameException(${problem.name}: $detail${renamedTo == null ? '' : ', renamed to $renamedTo'})';
 }
 
 /// Renames the sound at [audioPath] to [newName], keeping its extension, and its covers with it; returns the
 /// new audio path. A change of case only is allowed.
 ///
-/// [newName] must pass [isValidSoundName]. Throws a [RenameException]. A cover that already had the new name
-/// belonged to no sound, since no audio file had it, and is replaced.
+/// [newName] must pass [isValidSoundName]. Throws a [RenameException], with [RenameException.renamedTo] set when
+/// the audio file moved but a cover did not. A cover that already had the new name belonged to no sound, since no
+/// audio file had it, and is replaced.
 Future<String> renameSound(String audioPath, String newName) async {
   assert(isValidSoundName(newName), 'invalid sound name: $newName');
   final oldName = p.basenameWithoutExtension(audioPath);
@@ -79,36 +85,38 @@ Future<String> renameSound(String audioPath, String newName) async {
     throw RenameException(RenameProblem.file, err.osError?.message ?? err.message);
   }
   _log.info('Renamed $audioPath to $target');
-  await _renameCovers(Directory(coversDirOf(audioPath)), oldName, newName);
+  try {
+    await _renameCovers(Directory(coversDirOf(audioPath)), oldName, newName);
+  } on FileSystemException catch (err) {
+    _log.warning('Renamed the sound but not all of its covers in ${coversDirOf(audioPath)}', err);
+    throw RenameException(RenameProblem.file, err.osError?.message ?? err.message, target);
+  }
   return target;
 }
 
 /// Gives every cover of [oldName] in [dir] the stem [newName], replacing covers that already had it.
+///
+/// Throws a [FileSystemException].
 Future<void> _renameCovers(Directory dir, String oldName, String newName) async {
   final covers = <File>[];
   final clashing = <File>[];
-  try {
-    if (!await dir.exists()) return;
-    await for (final entity in dir.list(followLinks: false)) {
-      final ext = p.extension(entity.path).toLowerCase();
-      if (entity is! File || !supportedImageExtensions.contains(ext.isEmpty ? '' : ext.substring(1))) continue;
-      final stem = p.basenameWithoutExtension(entity.path).toLowerCase();
-      if (stem == oldName.toLowerCase()) {
-        covers.add(entity);
-      } else if (stem == newName.toLowerCase()) {
-        clashing.add(entity);
-      }
+  if (!await dir.exists()) return;
+  await for (final entity in dir.list(followLinks: false)) {
+    final ext = p.extension(entity.path).toLowerCase();
+    if (entity is! File || !supportedImageExtensions.contains(ext.isEmpty ? '' : ext.substring(1))) continue;
+    final stem = p.basenameWithoutExtension(entity.path).toLowerCase();
+    if (stem == oldName.toLowerCase()) {
+      covers.add(entity);
+    } else if (stem == newName.toLowerCase()) {
+      clashing.add(entity);
     }
-    if (covers.isEmpty) return;
-    for (final orphan in clashing) {
-      await orphan.delete();
-      _log.info('Removed cover ${orphan.path}, replaced by the renamed sound\'s');
-    }
-    for (final cover in covers) {
-      await cover.rename(p.join(dir.path, '$newName${p.extension(cover.path)}'));
-    }
-  } on FileSystemException catch (err) {
-    _log.warning('Renamed the sound but not all of its covers in ${dir.path}', err);
-    throw RenameException(RenameProblem.file, err.osError?.message ?? err.message);
+  }
+  if (covers.isEmpty) return;
+  for (final orphan in clashing) {
+    await orphan.delete();
+    _log.info('Removed cover ${orphan.path}, replaced by the renamed sound\'s');
+  }
+  for (final cover in covers) {
+    await cover.rename(p.join(dir.path, '$newName${p.extension(cover.path)}'));
   }
 }

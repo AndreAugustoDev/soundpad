@@ -529,18 +529,25 @@ class _HomePageState extends State<HomePage> {
   Future<void> _renameSound(String path, String name) async {
     // The output streams the file from disk, which keeps it open.
     if (_audio.currentPath == path) await _audio.stop();
+    String? renamed;
     try {
-      final renamed = await renameSound(path, name);
-      await _hotkeys.move(path, renamed);
-    } on FileSystemException catch (err) {
-      _log.severe('Renamed $path but failed to save its shortcut', err);
-      final file = p.join(widget.soundsDir.path, shortcutsFileName);
-      if (mounted) {
-        setState(() => _statusError = ShortcutError(file, ShortcutProblem.save, err.osError?.message ?? err.message));
-      }
+      renamed = await renameSound(path, name);
     } on RenameException catch (err) {
+      // The audio file may have moved even though a cover did not: its shortcut must follow it all the same.
+      renamed = err.renamedTo;
       final detail = err.problem == RenameProblem.exists ? name : err.detail;
       if (mounted) setState(() => _statusError = RenameError(path, err.problem, detail));
+    }
+    if (renamed != null) {
+      try {
+        await _hotkeys.move(path, renamed);
+      } on FileSystemException catch (err) {
+        _log.severe('Renamed $path but failed to save its shortcut', err);
+        final file = p.join(widget.soundsDir.path, shortcutsFileName);
+        if (mounted) {
+          setState(() => _statusError = ShortcutError(file, ShortcutProblem.save, err.osError?.message ?? err.message));
+        }
+      }
     }
     await _syncLibrary();
   }

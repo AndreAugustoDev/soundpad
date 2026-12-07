@@ -75,6 +75,24 @@ void main() {
       expect(await File(p.join(category.path, 'covers', 'new.png')).readAsString(), 'covers/horn.png');
     });
 
+    test('reports the new path when the sound moved but a cover could not', () async {
+      final audio = await touch('horn.mp3');
+      await touch('covers/horn.png');
+      // A folder in the way: the cover cannot take its name, on any system.
+      await Directory(p.join(category.path, 'covers', 'new.png')).create();
+
+      final renamed = p.join(category.path, 'new.mp3');
+      await expectLater(
+        renameSound(audio, 'new'),
+        throwsA(
+          isA<RenameException>()
+              .having((e) => e.problem, 'problem', RenameProblem.file)
+              .having((e) => e.renamedTo, 'renamedTo', renamed),
+        ),
+      );
+      expect(await names(), ['new.mp3']);
+    });
+
     test('refuses a name another file has, and allows a change of case', () async {
       final audio = await touch('horn.mp3');
       await touch('taken.mp3');
