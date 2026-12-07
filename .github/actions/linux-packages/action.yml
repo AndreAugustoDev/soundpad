@@ -1,0 +1,48 @@
+# Installs the Linux build requirements (BUILD.md) with apt, keeping the downloaded .deb files in the GitHub cache:
+# the mirrors serve the ~160 MB at anything from a few MB/s down to a few hundred kB/s.
+name: Install Linux packages
+description: Installs packages with apt, with their .deb files cached between jobs and runs.
+
+inputs:
+  packages:
+    description: The packages to install, separated by spaces.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # The key follows the runner image (updated about weekly) and the package list. A new image restores the
+    # previous image's files, and apt downloads only what changed.
+    - name: Name the cache
+      id: key
+      shell: bash
+      env:
+        PACKAGES: ${{ inputs.packages }}
+      run: |
+        prefix="apt-$ImageOS-$(uname -m)-$(printf '%s' "$PACKAGES" | sha256sum | cut -c1-16)-"
+        echo "prefix=$prefix" >> "$GITHUB_OUTPUT"
+        echo "key=$prefix$ImageVersion" >> "$GITHUB_OUTPUT"
+
+    - uses: actions/cache@v6
+      with:
+        path: ~/apt-archives
+        key: ${{ steps.key.outputs.key }}
+        restore-keys: ${{ steps.key.outputs.prefix }}
+
+    # apt's own archive folder belongs to root, so the cache lives in the home folder and is copied in and out.
+    # autoclean drops the files of versions the mirrors no longer serve, so the cache does not keep growing.
+    - name: Install
+      shell: bash
+      env:
+        PACKAGES: ${{ inputs.packages }}
+      run: |
+        mkdir -p ~/apt-archives
+        cached=$(find ~/apt-archives -name '*.deb' | wc -l)
+        echo "Restored $cached cached packages"
+        if [ "$cached" -gt 0 ]; then sudo cp ~/apt-archives/*.deb /var/cache/apt/archives/; fi
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends $PACKAGES
+        sudo apt-get autoclean
+        rm -f ~/apt-archives/*.deb
+        cp /var/cache/apt/archives/*.deb ~/apt-archives/ 2>/dev/null || true
+        echo "Keeping $(find ~/apt-archives -name '*.deb' | wc -l) packages for the cache"

@@ -36,7 +36,9 @@ jobs:
           fi
 
       - name: Install Linux packages
-        run: sudo apt-get update && sudo apt-get install -y $LINUX_PACKAGES
+        uses: ./.github/actions/linux-packages
+        with:
+          packages: ${{ env.LINUX_PACKAGES }}
 
       - uses: subosito/flutter-action@v2
         with:
@@ -53,6 +55,17 @@ jobs:
         run: task notes
 
       - run: task check
+
+      # task check regenerates the translations and pub get may rewrite pubspec.lock: a change means they were not
+      # committed, and the packages (built without regenerating) would differ from what was checked.
+      - name: Check the generated files are committed
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            git status --short
+            git --no-pager diff --stat
+            echo "::error::Files changed after task check; run task check locally and commit them"
+            exit 1
+          fi
 
   package:
     name: Package (${{ matrix.system }})
@@ -78,9 +91,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Restores the .deb files the check job just cached.
       - name: Install Linux packages
         if: matrix.system == 'linux'
-        run: sudo apt-get update && sudo apt-get install -y $LINUX_PACKAGES
+        uses: ./.github/actions/linux-packages
+        with:
+          packages: ${{ env.LINUX_PACKAGES }}
 
       # The runner image has Inno Setup but not on the PATH.
       - name: Put Inno Setup on the PATH

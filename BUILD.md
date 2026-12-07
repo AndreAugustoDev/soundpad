@@ -57,6 +57,8 @@ The [Release workflow](.github/workflows/release.yml) runs `task check`, then `t
 - **By hand**, from **Actions › Release › Run workflow** on any branch: each package comes out as an artifact of its own, as is (the installer, the portable zip, the tarball and the macOS zip), and each system's `build/symbols` as a zipped one.
 - **On a version tag**, e.g. `git tag v0.2.0 && git push origin v0.2.0`: the same, plus a **draft** GitHub release with the packages and the version's section of [`CHANGELOG.md`](CHANGELOG.md) as notes (`task notes` prints it), to review and publish on GitHub. The tag has to match the `version` in `pubspec.yaml` and the changelog has to have that version, or the run fails before building. The steps are in [Releasing](CONTRIBUTING.md#releasing).
 
+The check fails when `task check` leaves files changed (translations not regenerated, a stale `pubspec.lock`): commit what it generates. On Linux the build requirements are installed with `--no-install-recommends` through [a local action](.github/actions/linux-packages/action.yml) that keeps their `.deb` files in the Actions cache, so the Linux package job reuses what the check downloaded.
+
 On macOS the run also checks with `lipo` that every binary in `soundpad.app` holds both `x86_64` and `arm64`, so the one zip serves Intel and Apple silicon Macs.
 
 Keep the symbols artifacts of every published version: they expire with the run (90 days by default).
