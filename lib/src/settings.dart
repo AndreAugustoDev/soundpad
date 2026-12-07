@@ -9,7 +9,6 @@ import 'package:flutter/services.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../l10n/app_localizations.dart';
 import 'audio.dart';
 import 'folders.dart' as folders;
 import 'i18n.dart' as i18n;
@@ -136,7 +135,7 @@ class SettingsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = Palette.of(context);
-    final l10n = AppLocalizations.of(context);
+    final t = context.t;
 
     return CallbackShortcuts(
       bindings: {const SingleActivator(LogicalKeyboardKey.escape): () => Navigator.of(context).maybePop()},
@@ -154,39 +153,39 @@ class SettingsPage extends StatelessWidget {
                       children: [
                         IconButton(
                           onPressed: () => Navigator.of(context).maybePop(),
-                          tooltip: l10n.settingsBack,
+                          tooltip: t.settings.back,
                           icon: const Icon(Icons.arrow_back),
                         ),
                         const SizedBox(width: 6),
-                        Text(l10n.settingsTitle, style: semibold(20, color: palette.text)),
+                        Text(t.settings.title, style: semibold(20, color: palette.text)),
                       ],
                     ),
                   ),
                   const SizedBox(height: 16),
                   _Section(
-                    title: l10n.settingsAppearance,
+                    title: t.settings.appearance,
                     children: [
                       _Field(
-                        label: l10n.settingsTheme,
+                        label: t.settings.theme,
                         child: _ThemePicker(value: settings.themeMode, onChanged: settings.setThemeMode),
                       ),
                     ],
                   ),
                   _Section(
-                    title: l10n.settingsAudio,
+                    title: t.settings.audio,
                     children: [
                       _Field(
-                        label: l10n.settingsOutputDevice,
+                        label: t.settings.outputDevice,
                         child: _OutputPicker(settings: settings),
                       ),
                       _Field(
-                        label: l10n.settingsMonitor,
+                        label: t.settings.monitor,
                         child: _MonitorSwitch(settings: settings),
                       ),
                     ],
                   ),
                   _Section(
-                    title: l10n.settingsLanguage,
+                    title: t.settings.language,
                     children: [
                       for (final locale in i18n.availableLocales())
                         _Choice(
@@ -197,10 +196,10 @@ class SettingsPage extends StatelessWidget {
                     ],
                   ),
                   _Section(
-                    title: l10n.settingsLibrary,
+                    title: t.settings.library,
                     children: [
                       _Field(
-                        label: l10n.settingsSoundsFolder,
+                        label: t.settings.soundsFolder,
                         child: _SoundsFolder(path: soundsDir.path, openFolder: openFolder),
                       ),
                     ],
@@ -241,7 +240,7 @@ class _OutputPickerState extends State<_OutputPicker> {
   @override
   Widget build(BuildContext context) {
     final palette = Palette.of(context);
-    final l10n = AppLocalizations.of(context);
+    final t = context.t;
     final current = widget.settings.outputDevice;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -256,7 +255,7 @@ class _OutputPickerState extends State<_OutputPicker> {
               CheckedPopupMenuItem(
                 value: (name: name),
                 checked: name == current,
-                child: Text(name ?? l10n.settingsOutputSystemDefault, overflow: TextOverflow.ellipsis),
+                child: Text(name ?? t.settings.outputSystemDefault, overflow: TextOverflow.ellipsis),
               ),
           ],
           child: Container(
@@ -273,7 +272,7 @@ class _OutputPickerState extends State<_OutputPicker> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    current ?? l10n.settingsOutputSystemDefault,
+                    current ?? t.settings.outputSystemDefault,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 13, color: palette.text),
@@ -285,10 +284,13 @@ class _OutputPickerState extends State<_OutputPicker> {
           ),
         ),
         const SizedBox(height: 6),
-        Text(l10n.settingsOutputHint, style: TextStyle(fontSize: 12, color: palette.textMuted)),
+        Text(t.settings.outputHint, style: TextStyle(fontSize: 12, color: palette.textMuted)),
         if (_error case final error?) ...[
           const SizedBox(height: 6),
-          Text(l10n.errorsOutputDeviceFailed(error), style: TextStyle(fontSize: 12, color: palette.danger)),
+          Text(
+            t.errors.outputDeviceFailed(error: error),
+            style: TextStyle(fontSize: 12, color: palette.danger),
+          ),
         ],
       ],
     );
@@ -304,7 +306,7 @@ class _MonitorSwitch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = Palette.of(context);
-    final l10n = AppLocalizations.of(context);
+    final t = context.t;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -317,7 +319,7 @@ class _MonitorSwitch extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 6),
-        Text(l10n.settingsMonitorHint, style: TextStyle(fontSize: 12, color: palette.textMuted)),
+        Text(t.settings.monitorHint, style: TextStyle(fontSize: 12, color: palette.textMuted)),
       ],
     );
   }
@@ -355,18 +357,18 @@ class _SoundsFolderState extends State<_SoundsFolder> {
   @override
   Widget build(BuildContext context) {
     final palette = Palette.of(context);
-    final l10n = AppLocalizations.of(context);
+    final t = context.t;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SelectableText(widget.path, style: TextStyle(fontSize: 13, color: palette.text)),
         const SizedBox(height: 4),
-        Text(l10n.settingsSoundsFolderHint, style: TextStyle(fontSize: 12, color: palette.textMuted)),
+        Text(t.settings.soundsFolderHint, style: TextStyle(fontSize: 12, color: palette.textMuted)),
         const SizedBox(height: 10),
         OutlinedButton.icon(
           onPressed: () => unawaited(_open()),
           icon: const Icon(Icons.folder_open_outlined, size: 16),
-          label: Text(l10n.settingsOpenFolder),
+          label: Text(t.settings.openFolder),
           style: OutlinedButton.styleFrom(
             foregroundColor: palette.text,
             side: BorderSide(color: palette.border),
@@ -375,7 +377,10 @@ class _SoundsFolderState extends State<_SoundsFolder> {
         ),
         if (_error case final error?) ...[
           const SizedBox(height: 6),
-          Text(l10n.errorsOpenFolderFailed(error), style: TextStyle(fontSize: 12, color: palette.danger)),
+          Text(
+            t.errors.openFolderFailed(error: error),
+            style: TextStyle(fontSize: 12, color: palette.danger),
+          ),
         ],
       ],
     );
@@ -471,7 +476,7 @@ class _ThemePicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
+    final t = context.t;
     return Align(
       alignment: AlignmentDirectional.centerStart,
       child: SegmentedButton<ThemeMode>(
@@ -479,17 +484,17 @@ class _ThemePicker extends StatelessWidget {
           ButtonSegment(
             value: ThemeMode.system,
             icon: const Icon(Icons.brightness_auto_outlined, size: 16),
-            label: Text(l10n.settingsThemeSystem),
+            label: Text(t.settings.themeSystem),
           ),
           ButtonSegment(
             value: ThemeMode.light,
             icon: const Icon(Icons.light_mode_outlined, size: 16),
-            label: Text(l10n.settingsThemeLight),
+            label: Text(t.settings.themeLight),
           ),
           ButtonSegment(
             value: ThemeMode.dark,
             icon: const Icon(Icons.dark_mode_outlined, size: 16),
-            label: Text(l10n.settingsThemeDark),
+            label: Text(t.settings.themeDark),
           ),
         ],
         selected: {value},

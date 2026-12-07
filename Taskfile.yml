@@ -29,9 +29,15 @@ tasks:
     cmds:
       - flutter run -d {{.TARGET}}
 
-  check:
-    desc: Check formatting, analyze and test, as required before committing
+  i18n:
+    desc: Generate the translations (lib/src/strings*.g.dart) from locales/ with slang
     cmds:
+      - dart run slang
+
+  check:
+    desc: Regenerate the translations, then check formatting, analyze and test, as required before committing
+    cmds:
+      - task: i18n
       - dart format --output=none --set-exit-if-changed .
       - flutter analyze
       - flutter test

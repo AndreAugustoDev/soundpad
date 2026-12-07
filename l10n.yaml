@@ -1,8 +1,0 @@
-# Flutter gen-l10n: compiles locales/*.arb into lib/l10n/app_localizations*.dart on `flutter pub get`.
-arb-dir: locales
-template-arb-file: app_en.arb
-output-dir: lib/l10n
-output-localization-file: app_localizations.dart
-output-class: AppLocalizations
-nullable-getter: false
-required-resource-attributes: true

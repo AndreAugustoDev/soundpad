@@ -3,55 +3,73 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:soundpad/l10n/app_localizations.dart';
 import 'package:soundpad/src/i18n.dart';
 import 'package:soundpad/src/preferences.dart';
 
-/// Messages of an ARB file, without `@` metadata entries.
+/// Messages of a slang file by dotted key (`topBar.searchHint`), without `@` comment entries.
 Map<String, String> _messages(File file) {
-  final json = jsonDecode(file.readAsStringSync()) as Map<String, Object?>;
-  return {
-    for (final entry in json.entries)
-      if (!entry.key.startsWith('@')) entry.key: entry.value! as String,
-  };
+  final messages = <String, String>{};
+  void walk(Map<String, Object?> node, String prefix) {
+    for (final MapEntry(:key, :value) in node.entries) {
+      if (key.startsWith('@')) continue;
+      switch (value) {
+        case final Map<String, Object?> group:
+          walk(group, '$prefix$key.');
+        case final String message:
+          messages['$prefix$key'] = message;
+        default:
+          fail('${file.path}: $prefix$key is neither a text nor a group');
+      }
+    }
+  }
+
+  walk(jsonDecode(file.readAsStringSync()) as Map<String, Object?>, '');
+  return messages;
 }
 
-/// Placeholder names used by an ICU message, e.g. `{count}` or `{count, plural, ...}`.
-Set<String> _placeholders(String message) => RegExp(r'\{(\w+)[,}]').allMatches(message).map((m) => m.group(1)!).toSet();
+/// Parameters of a message with their types, e.g. `{name}` or `{maxMb: int}`.
+Set<String> _placeholders(String message) =>
+    RegExp(r'\{(\w+(?::\s*\w+)?)\}').allMatches(message).map((m) => m.group(1)!.replaceAll(' ', '')).toSet();
 
 void main() {
   test('lists every locale with the fallback first', () {
     final locales = availableLocales();
-    expect(locales.map((l) => l.toLanguageTag()), ['en', 'pt']);
-    expect(nativeName(locales[1]), 'Português');
+    expect(locales.map((l) => l.toLanguageTag()), ['en-US', 'pt-BR']);
+    expect(nativeName(locales[1]), 'Português (Brasil)');
   });
 
   test('matches by tag, then by language', () {
     final locales = availableLocales();
-    expect(bestMatch(locales, const Locale('pt', 'BR')), const Locale('pt'));
-    expect(bestMatch(locales, const Locale('en', 'GB')), const Locale('en'));
+    expect(bestMatch(locales, const Locale('pt', 'BR')), const Locale('pt', 'BR'));
+    expect(bestMatch(locales, const Locale('pt')), const Locale('pt', 'BR'));
+    expect(bestMatch(locales, const Locale('en', 'GB')), const Locale('en', 'US'));
     expect(bestMatch(locales, const Locale('de', 'DE')), isNull);
-    expect(detect(locales, const [Locale('de'), Locale('pt', 'PT')]), const Locale('pt'));
+    expect(detect(locales, const [Locale('de'), Locale('pt', 'PT')]), const Locale('pt', 'BR'));
     expect(detect(locales, const [Locale('de')]), fallbackLocale);
   });
 
   test('restores only shipped locales', () {
     final locales = availableLocales();
-    expect(parseLocale(locales, 'pt'), const Locale('pt'));
+    expect(parseLocale(locales, 'pt-BR'), const Locale('pt', 'BR'));
+    expect(parseLocale(locales, 'pt'), isNull);
     expect(parseLocale(locales, 'xx'), isNull);
     expect(parseLocale(locales, null), isNull);
   });
 
   test('fills message variables in every language', () {
-    for (final locale in AppLocalizations.supportedLocales) {
-      final l10n = lookupAppLocalizations(locale);
-      expect(l10n.deleteBody('horn.mp3'), contains('"horn.mp3"'));
+    for (final locale in supportedLocales) {
+      expect(translationsOf(locale).delete.body(fileName: 'horn.mp3'), contains('"horn.mp3"'));
     }
   });
 
+  test('texts follow the closest shipped locale', () {
+    expect(translationsOf(const Locale('pt')).settings.title, 'Configurações');
+    expect(translationsOf(const Locale('de')).settings.title, 'Settings');
+  });
+
   test('every locale has the same messages and variables as the reference', () {
-    final reference = _messages(File('locales/app_en.arb'));
-    final files = Directory('locales').listSync().whereType<File>().where((f) => f.path.endsWith('.arb'));
+    final reference = _messages(File('locales/en-US.i18n.json'));
+    final files = Directory('locales').listSync().whereType<File>().where((f) => f.path.endsWith('.i18n.json'));
     for (final file in files) {
       final messages = _messages(file);
       expect(messages.keys.toSet(), reference.keys.toSet(), reason: file.path);

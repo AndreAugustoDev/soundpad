@@ -24,7 +24,8 @@ Optionally, install [Task](https://taskfile.dev/installation/) (`winget install 
 | --- | --- |
 | `task` | Lists the tasks |
 | `task dev` | Runs the app in debug mode with hot reload on this system (`task dev TARGET=linux` to pick one) |
-| `task check` | Formatting check, `flutter analyze` and `flutter test` |
+| `task check` | Regenerates the translations, then formatting check, `flutter analyze` and `flutter test` |
+| `task i18n` | Generates `lib/src/strings*.g.dart` from `locales/` with slang |
 | `task release` | Optimized, obfuscated release build for this system (`task release TARGET=linux` to pick one). The debug symbols go to `build/symbols`, outside the bundle; keep them for each shipped version to decode crash stack traces with `flutter symbolize` |
 | `task package` | Windows only: `task release`, then a setup installer and a portable zip in `build/dist` (`task package:installer` and `task package:zip` repack the last release). The installer needs [Inno Setup](https://jrsoftware.org/isinfo.php) 6.3 or newer, with `iscc` on the `PATH` (`winget install JRSoftware.InnoSetup`, then add its folder) |
 | `task icons` | Renders `assets/icon/soundpad.svg` to the icon PNGs, then makes the Windows and macOS icons with [icons_launcher](https://pub.dev/packages/icons_launcher); needs [Inkscape](https://inkscape.org). To change only the PNGs, run `dart run icons_launcher:create` |
@@ -35,7 +36,7 @@ Optionally, install [Task](https://taskfile.dev/installation/) (`winget install 
 From the repository root:
 
 ```bash
-flutter pub get                # also generates lib/l10n/ from locales/
+flutter pub get
 flutter run -d windows         # or -d linux, -d macos
 flutter build windows          # release build
 ```
@@ -67,33 +68,39 @@ UI changes should also be checked by running the app in both the light and dark 
 
 ## Translations
 
-Interface text uses Flutter's [gen-l10n](https://docs.flutter.dev/ui/accessibility-and-internationalization/internationalization) with ARB files. Each language is a file in [`locales/`](locales); [`app_en.arb`](locales/app_en.arb) is the template and the fallback, with a description of every message.
+Interface text uses [slang](https://pub.dev/packages/slang). Each language is a JSON file in [`locales/`](locales), named with the language and country codes; [`en-US.i18n.json`](locales/en-US.i18n.json) is the base and the fallback. Texts are grouped by area (`topBar`, `sidebar`, `settings`, `playback`, `rename`, `shortcut`, `delete`, `cover`, `empty`, `errors`), and the base file describes each one in an `@` entry next to it. Parameters are written in braces, with a type when they are not text:
 
 ```json
-"deleteBody": "\"{fileName}\" will be permanently deleted from disk.",
-"@deleteBody": {
-  "description": "Body of the delete confirmation dialog.",
-  "placeholders": { "fileName": { "type": "String" } }
+"delete": {
+  "body": "\"{fileName}\" will be permanently deleted from disk.",
+  "@body": "Body of the delete confirmation dialog."
+},
+"cover": {
+  "formatsHint": "PNG, JPEG or WebP image, up to {maxMb: int} MB."
 }
 ```
 
 ```dart
-AppLocalizations.of(context).deleteBody(name)
+context.t.delete.body(fileName: name)
 ```
 
-`flutter test` fails when a language misses a message or uses different variables than `app_en.arb`.
+[`slang.yaml`](slang.yaml) configures the generator. `task i18n` (`dart run slang`) turns the files into `lib/src/strings*.g.dart`, which are committed: run it after every change to `locales/` (`task check` runs it too). `flutter test` fails when a language misses a text or uses different parameters than `en-US.i18n.json`.
 
-- **Add a text**: add the message and its `@` entry to `app_en.arb`, and the message to every other locale.
-- **Add a language**: copy `app_en.arb` to `app_<language code>.arb` (e.g. `app_es.arb`), set `@@locale` and `languageName` (the language's own name), and translate the messages. It shows up in the language menu and is picked automatically when the system uses that language.
+- **Add a text**: add it and its `@` entry to `en-US.i18n.json`, and the text to every other locale, then run `task i18n`.
+- **Add a language**: copy `en-US.i18n.json` to `<language>-<COUNTRY>.i18n.json` (e.g. `es-ES.i18n.json`), set `languageName` (the language's own name, with the country, such as `Español (España)`), translate the texts (the `@` entries can go) and run `task i18n`. It shows up in the language menu and is picked automatically when the system uses that language.
 
 Then run the app, pick the language in the settings page (the button at the bottom of the sidebar, or `Ctrl+,`) and check that the text fits.
+
+### Translating with an LLM (optional)
+
+[slang_mcp](https://pub.dev/packages/slang_mcp), slang's [MCP server](https://pub.dev/packages/slang#-mcp-server), lets an AI assistant fill in missing translations. It is already a dev dependency of this project: look up how to add an MCP server in your assistant and use `dart run slang_mcp` as its command. Review the translations before committing.
 
 ## Project layout
 
 ```text
 assets/fonts/       # Inter font (SIL Open Font License 1.1)
 assets/icon/        # App icon source (soundpad.svg) and the PNGs rendered from it
-locales/            # ARB translations, one file per language
+locales/            # Translations (slang), one file per language; slang.yaml configures the generator
 lib/
 ├── main.dart       # Bootstrap: logging, audio output, preferences, sounds folder, shortcuts
 └── src/
@@ -102,7 +109,7 @@ lib/
     ├── covers.dart      # Setting a pad's image from a file or URL
     ├── folders.dart     # Default sounds folder, opening it in the file manager
     ├── hotkeys.dart     # System-wide shortcuts and shortcuts.yml
-    ├── i18n.dart        # Available languages and system language detection
+    ├── i18n.dart        # Available languages, their texts (context.t) and system language detection
     ├── model.dart       # SoundItem, CategoryTab
     ├── pad.dart         # Pad, marquee title, category row
     ├── panels.dart      # Sidebar, search, volume, bottom bars
@@ -110,6 +117,7 @@ lib/
     ├── rename.dart      # Renaming a sound and its covers
     ├── scanner.dart     # Disk scan and cover pairing
     ├── settings.dart    # Settings page and its controller
+    ├── strings*.g.dart  # Translations generated by slang from locales/ (do not edit)
     ├── theme.dart       # Colors, corners, fonts
     └── ui.dart          # Grid layout, formatting, drawn icons
 test/               # Unit and widget tests

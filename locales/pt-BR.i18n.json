@@ -1,0 +1,101 @@
+{
+  "languageName": "Português (Brasil)",
+  "topBar": {
+    "searchHint": "Buscar em todos os sons",
+    "clearSearch": "Limpar busca",
+    "mute": "Silenciar",
+    "unmute": "Ativar som"
+  },
+  "sidebar": {
+    "categories": "Categorias",
+    "rootCategory": "Geral",
+    "settings": "Configurações"
+  },
+  "settings": {
+    "title": "Configurações",
+    "back": "Voltar",
+    "appearance": "Aparência",
+    "theme": "Tema",
+    "themeSystem": "Sistema",
+    "themeLight": "Claro",
+    "themeDark": "Escuro",
+    "audio": "Áudio",
+    "outputDevice": "Saída",
+    "outputSystemDefault": "Padrão do sistema",
+    "outputHint": "Para tocar em chamadas e jogos como microfone, escolha um cabo virtual como o “CABLE Input” do VB-CABLE e use o “CABLE Output” dele como microfone lá.",
+    "monitor": "Ouvir aqui",
+    "monitorHint": "Com outra saída escolhida, os sons também tocam no dispositivo padrão do sistema, para você ouvir o que vai para o cabo sem ativar “Escutar este dispositivo”.",
+    "language": "Idioma",
+    "library": "Biblioteca",
+    "soundsFolder": "Pasta de sons",
+    "openFolder": "Abrir pasta",
+    "soundsFolderHint": "Cada subpasta é uma categoria, e cada arquivo de áudio dentro dela vira um pad. Arquivos de áudio colocados direto nesta pasta ficam em Geral."
+  },
+  "playback": {
+    "play": "Tocar",
+    "stop": "Parar",
+    "stopHint": "Parar (Esc)",
+    "unknownSound": "Desconhecido"
+  },
+  "rename": {
+    "menu": "Renomear",
+    "title": "Renomear som",
+    "invalid": "Esse nome não pode ser usado. Evite {characters} e ponto ou espaço no final.",
+    "confirm": "Renomear",
+    "cancel": "Cancelar"
+  },
+  "shortcut": {
+    "menu": "Definir atalho…",
+    "title": "Atalho de {name}",
+    "prompt": "Pressione as teclas",
+    "hint": "Funciona em qualquer aplicativo, mesmo com o Soundpad em segundo plano. Use Ctrl, Alt, Shift ou {meta} com uma tecla; F1–F24 e o teclado numérico também funcionam sozinhos.",
+    "needsModifier": "Adicione Ctrl, Alt, Shift ou {meta}: uma tecla sozinha deixaria de funcionar nos outros aplicativos.",
+    "taken": "Usado por {name}; salvar o move para cá.",
+    "remove": "Remover",
+    "cancel": "Cancelar",
+    "confirm": "Salvar"
+  },
+  "delete": {
+    "menu": "Excluir arquivo…",
+    "title": "Excluir arquivo?",
+    "body": "\"{fileName}\" será excluído permanentemente do disco.",
+    "irreversible": "Não é possível desfazer.",
+    "confirm": "Excluir",
+    "cancel": "Cancelar"
+  },
+  "cover": {
+    "menu": "Definir imagem…",
+    "title": "Definir imagem",
+    "fieldHint": "Cole a URL de uma imagem ou escolha um arquivo",
+    "browse": "Escolher arquivo",
+    "imageFiles": "Imagens",
+    "formatsHint": "Imagem PNG, JPEG ou WebP, de até {maxMb: int} MB.",
+    "confirm": "Definir imagem",
+    "cancel": "Cancelar"
+  },
+  "empty": {
+    "libraryTitle": "Nenhum som ainda",
+    "libraryBody": "Coloque arquivos de áudio (mp3, wav, ogg, flac) nesta pasta, ou organize-os em subpastas, uma por categoria:",
+    "coverTip": "Coloque uma imagem com o mesmo nome numa pasta covers ao lado do som, ou clique com o botão direito num pad, para dar uma capa a ele.",
+    "folderTitle": "Esta pasta está vazia",
+    "folderBody": "Coloque arquivos de áudio suportados nela; eles aparecem sozinhos.",
+    "noMatchesTitle": "Nenhum resultado",
+    "noMatchesBody": "Nenhum som corresponde a \"{query}\"."
+  },
+  "errors": {
+    "dismiss": "Fechar",
+    "createFolderFailed": "Não foi possível criar {path}: {error}",
+    "openFolderFailed": "Não foi possível abrir a pasta: {error}",
+    "outputDeviceFailed": "Não foi possível trocar a saída de áudio: {error}",
+    "filePickerFailed": "Não foi possível abrir o seletor de arquivos: {error}",
+    "renameExists": "Já existe um som chamado {name} nesta categoria.",
+    "renameFailed": "Não foi possível renomear {name}: {error}",
+    "coverNotImage": "{name}: a imagem não é PNG, JPEG nem WebP.",
+    "coverTooLarge": "{name}: a imagem passa de {maxMb: int} MB.",
+    "coverDownloadFailed": "Não foi possível baixar a imagem de {name}: {error}",
+    "coverSaveFailed": "Não foi possível definir a imagem de {name}: {error}",
+    "shortcutUnavailable": "O atalho {keys} de {name} já é usado por outro aplicativo ou pelo sistema: {error}",
+    "shortcutSaveFailed": "Não foi possível salvar os atalhos em {path}: {error}",
+    "deleteFailed": "Não foi possível excluir {path}: {error}"
+  }
+}

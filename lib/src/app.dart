@@ -11,10 +11,10 @@ import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
-import '../l10n/app_localizations.dart';
 import 'audio.dart';
 import 'covers.dart';
 import 'hotkeys.dart';
+import 'i18n.dart';
 import 'model.dart';
 import 'pad.dart';
 import 'panels.dart';
@@ -89,8 +89,8 @@ class _SoundpadAppState extends State<SoundpadApp> {
       title: 'Soundpad',
       debugShowCheckedModeBanner: false,
       locale: _settings.locale,
-      supportedLocales: AppLocalizations.supportedLocales,
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: supportedLocales,
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: buildTheme(Brightness.light),
       darkTheme: buildTheme(Brightness.dark),
       themeMode: _settings.themeMode,
@@ -110,7 +110,7 @@ sealed class StatusError {
   final String error;
 
   /// The message in the active language.
-  String message(AppLocalizations l10n);
+  String message(Translations t);
 }
 
 /// The sounds folder could not be created.
@@ -119,7 +119,7 @@ final class CreateFolderError extends StatusError {
   const CreateFolderError(super.path, super.error);
 
   @override
-  String message(AppLocalizations l10n) => l10n.errorsCreateFolderFailed(path, error);
+  String message(Translations t) => t.errors.createFolderFailed(path: path, error: error);
 }
 
 /// A sound file could not be deleted.
@@ -128,7 +128,7 @@ final class DeleteError extends StatusError {
   const DeleteError(super.path, super.error);
 
   @override
-  String message(AppLocalizations l10n) => l10n.errorsDeleteFailed(path, error);
+  String message(Translations t) => t.errors.deleteFailed(path: path, error: error);
 }
 
 /// A sound's cover could not be set.
@@ -140,13 +140,13 @@ final class CoverError extends StatusError {
   final CoverProblem problem;
 
   @override
-  String message(AppLocalizations l10n) {
+  String message(Translations t) {
     final name = p.basenameWithoutExtension(path);
     return switch (problem) {
-      CoverProblem.notImage => l10n.errorsCoverNotImage(name),
-      CoverProblem.tooLarge => l10n.errorsCoverTooLarge(name, maxCoverBytes ~/ (1024 * 1024)),
-      CoverProblem.download => l10n.errorsCoverDownloadFailed(name, error),
-      CoverProblem.file => l10n.errorsCoverSaveFailed(name, error),
+      CoverProblem.notImage => t.errors.coverNotImage(name: name),
+      CoverProblem.tooLarge => t.errors.coverTooLarge(name: name, maxMb: maxCoverBytes ~/ (1024 * 1024)),
+      CoverProblem.download => t.errors.coverDownloadFailed(name: name, error: error),
+      CoverProblem.file => t.errors.coverSaveFailed(name: name, error: error),
     };
   }
 }
@@ -161,9 +161,9 @@ final class RenameError extends StatusError {
   final RenameProblem problem;
 
   @override
-  String message(AppLocalizations l10n) => switch (problem) {
-    RenameProblem.exists => l10n.errorsRenameExists(error),
-    RenameProblem.file => l10n.errorsRenameFailed(p.basenameWithoutExtension(path), error),
+  String message(Translations t) => switch (problem) {
+    RenameProblem.exists => t.errors.renameExists(name: error),
+    RenameProblem.file => t.errors.renameFailed(name: p.basenameWithoutExtension(path), error: error),
   };
 }
 
@@ -189,9 +189,13 @@ final class ShortcutError extends StatusError {
   final String keys;
 
   @override
-  String message(AppLocalizations l10n) => switch (problem) {
-    ShortcutProblem.unavailable => l10n.errorsShortcutUnavailable(keys, p.basenameWithoutExtension(path), error),
-    ShortcutProblem.save => l10n.errorsShortcutSaveFailed(path, error),
+  String message(Translations t) => switch (problem) {
+    ShortcutProblem.unavailable => t.errors.shortcutUnavailable(
+      keys: keys,
+      name: p.basenameWithoutExtension(path),
+      error: error,
+    ),
+    ShortcutProblem.save => t.errors.shortcutSaveFailed(path: path, error: error),
   };
 }
 
@@ -441,7 +445,7 @@ class _HomePageState extends State<HomePage> {
     for (final category in _categories) {
       for (final sound in category.sounds) {
         if (sound.path != path) continue;
-        return (sound, category.isRoot ? AppLocalizations.of(context).sidebarRootCategory : category.name);
+        return (sound, category.isRoot ? context.t.sidebar.rootCategory : category.name);
       }
     }
     return null;
@@ -562,28 +566,28 @@ class _HomePageState extends State<HomePage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) {
-        final l10n = AppLocalizations.of(context);
+        final t = context.t;
         final palette = Palette.of(context);
         return AlertDialog(
-          title: Text(l10n.deleteTitle),
+          title: Text(t.delete.title),
           content: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 360),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(l10n.deleteBody(p.basename(path))),
+                Text(t.delete.body(fileName: p.basename(path))),
                 const SizedBox(height: 4),
-                Text(l10n.deleteIrreversible, style: TextStyle(color: palette.textMuted)),
+                Text(t.delete.irreversible, style: TextStyle(color: palette.textMuted)),
               ],
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(l10n.deleteCancel)),
+            TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(t.delete.cancel)),
             FilledButton.icon(
               onPressed: () => Navigator.of(context).pop(true),
               icon: const Icon(Icons.delete_outline, size: 18),
-              label: Text(l10n.deleteConfirm),
+              label: Text(t.delete.confirm),
               style: FilledButton.styleFrom(
                 backgroundColor: palette.danger,
                 foregroundColor: Colors.white,
@@ -613,7 +617,7 @@ class _HomePageState extends State<HomePage> {
 
   /// Shows a pad's context menu at [position] and applies the chosen entry.
   Future<void> _showPadMenu(SoundItem sound, bool isPlaying, Offset position) async {
-    final l10n = AppLocalizations.of(context);
+    final t = context.t;
     final palette = Palette.of(context);
     final overlay = Overlay.of(context).context.findRenderObject()! as RenderBox;
     final action = await showMenu<PadAction>(
@@ -636,7 +640,7 @@ class _HomePageState extends State<HomePage> {
               ),
               const SizedBox(width: 10),
               Tooltip(
-                message: l10n.renameMenu,
+                message: t.rename.menu,
                 child: Icon(Icons.edit_outlined, size: 16, color: palette.textMuted),
               ),
             ],
@@ -647,26 +651,26 @@ class _HomePageState extends State<HomePage> {
           value: isPlaying ? const StopAction() : PlayAction(sound.path),
           child: _MenuEntry(
             icon: isPlaying ? Icons.stop_rounded : Icons.play_arrow_rounded,
-            label: isPlaying ? l10n.playbackStop : l10n.playbackPlay,
+            label: isPlaying ? t.playback.stop : t.playback.play,
           ),
         ),
         const PopupMenuDivider(),
         PopupMenuItem(
           value: AskCoverAction(sound.path),
-          child: _MenuEntry(icon: Icons.image_outlined, label: l10n.coverMenu),
+          child: _MenuEntry(icon: Icons.image_outlined, label: t.cover.menu),
         ),
         PopupMenuItem(
           value: AskShortcutAction(sound.path),
           child: _MenuEntry(
             icon: Icons.keyboard_outlined,
-            label: l10n.shortcutMenu,
+            label: t.shortcut.menu,
             trailing: _hotkeys.shortcutOf(sound.path)?.label(defaultTargetPlatform),
           ),
         ),
         const PopupMenuDivider(),
         PopupMenuItem(
           value: AskDeleteAction(sound.path),
-          child: _MenuEntry(icon: Icons.delete_outline, label: l10n.deleteMenu, color: palette.danger),
+          child: _MenuEntry(icon: Icons.delete_outline, label: t.delete.menu, color: palette.danger),
         ),
       ],
     );
@@ -714,7 +718,7 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
+    final t = context.t;
     final searching = _query.isNotEmpty;
 
     return Scaffold(
@@ -766,7 +770,7 @@ class _HomePageState extends State<HomePage> {
                       ),
                     ),
                     if (_statusError case final error?)
-                      StatusBar(message: error.message(l10n), onDismiss: () => setState(() => _statusError = null)),
+                      StatusBar(message: error.message(t), onDismiss: () => setState(() => _statusError = null)),
                     if (_audio.isPlaying)
                       NowPlayingBar(
                         sound: playing?.$1,
@@ -786,7 +790,7 @@ class _HomePageState extends State<HomePage> {
 
   /// The pads, or an empty-state message.
   Widget _buildGrid(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
+    final t = context.t;
     final palette = Palette.of(context);
 
     if (_categories.isEmpty) {
@@ -794,11 +798,11 @@ class _HomePageState extends State<HomePage> {
         alignment: Alignment.topCenter,
         child: EmptyState(
           icon: Icons.folder_open_outlined,
-          title: l10n.emptyLibraryTitle,
-          body: l10n.emptyLibraryBody,
+          title: t.empty.libraryTitle,
+          body: t.empty.libraryBody,
           details: [
             SelectableText(widget.soundsDir.path, style: TextStyle(fontSize: 13, color: palette.text)),
-            Text(l10n.emptyCoverTip, style: TextStyle(fontSize: 13, color: palette.textMuted)),
+            Text(t.empty.coverTip, style: TextStyle(fontSize: 13, color: palette.textMuted)),
           ],
         ),
       );
@@ -812,8 +816,11 @@ class _HomePageState extends State<HomePage> {
         child: Padding(
           padding: const EdgeInsets.only(top: _gridTopGap),
           child: _query.isEmpty
-              ? EmptyState(title: l10n.emptyFolderTitle, body: l10n.emptyFolderBody)
-              : EmptyState(title: l10n.emptyNoMatchesTitle, body: l10n.emptyNoMatchesBody(_query)),
+              ? EmptyState(title: t.empty.folderTitle, body: t.empty.folderBody)
+              : EmptyState(
+                  title: t.empty.noMatchesTitle,
+                  body: t.empty.noMatchesBody(query: _query),
+                ),
         ),
       );
     }
@@ -930,11 +937,11 @@ class _CoverDialogState extends State<_CoverDialog> {
 
   /// Shows the system file picker and puts the chosen image's path in the field.
   Future<void> _browse() async {
-    final l10n = AppLocalizations.of(context);
+    final t = context.t;
     setState(() => _pickerError = null);
     try {
       final file = await openFile(
-        acceptedTypeGroups: [XTypeGroup(label: l10n.coverImageFiles, extensions: supportedImageExtensions.toList())],
+        acceptedTypeGroups: [XTypeGroup(label: t.cover.imageFiles, extensions: supportedImageExtensions.toList())],
       );
       if (file != null) _text.text = file.path;
     } on Object catch (err, stack) {
@@ -945,14 +952,14 @@ class _CoverDialogState extends State<_CoverDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
+    final t = context.t;
     final palette = Palette.of(context);
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(radius),
       borderSide: BorderSide(color: palette.border),
     );
     return AlertDialog(
-      title: Text(l10n.coverTitle),
+      title: Text(t.cover.title),
       content: SizedBox(
         width: 460,
         child: Column(
@@ -966,7 +973,7 @@ class _CoverDialogState extends State<_CoverDialog> {
               onSubmitted: (_) => _submit(),
               style: TextStyle(fontSize: 14, color: palette.text),
               decoration: InputDecoration(
-                hintText: l10n.coverFieldHint,
+                hintText: t.cover.fieldHint,
                 hintStyle: TextStyle(fontSize: 14, color: palette.textMuted),
                 isDense: true,
                 filled: true,
@@ -975,29 +982,32 @@ class _CoverDialogState extends State<_CoverDialog> {
                 enabledBorder: border,
                 suffixIcon: IconButton(
                   onPressed: () => unawaited(_browse()),
-                  tooltip: l10n.coverBrowse,
+                  tooltip: t.cover.browse,
                   icon: const Icon(Icons.folder_open_outlined, size: 18),
                 ),
               ),
             ),
             const SizedBox(height: 8),
             Text(
-              l10n.coverFormatsHint(maxCoverBytes ~/ (1024 * 1024)),
+              t.cover.formatsHint(maxMb: maxCoverBytes ~/ (1024 * 1024)),
               style: TextStyle(fontSize: 12, color: palette.textMuted),
             ),
             if (_pickerError case final error?) ...[
               const SizedBox(height: 6),
-              Text(l10n.errorsFilePickerFailed(error), style: TextStyle(fontSize: 12, color: palette.danger)),
+              Text(
+                t.errors.filePickerFailed(error: error),
+                style: TextStyle(fontSize: 12, color: palette.danger),
+              ),
             ],
           ],
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l10n.coverCancel)),
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(t.cover.cancel)),
         FilledButton(
           onPressed: _source == null ? null : _submit,
           style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius))),
-          child: Text(l10n.coverConfirm),
+          child: Text(t.cover.confirm),
         ),
       ],
     );
@@ -1046,14 +1056,14 @@ class _RenameDialogState extends State<_RenameDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
+    final t = context.t;
     final palette = Palette.of(context);
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(radius),
       borderSide: BorderSide(color: palette.border),
     );
     return AlertDialog(
-      title: Text(l10n.renameTitle),
+      title: Text(t.rename.title),
       content: SizedBox(
         width: 420,
         child: Column(
@@ -1078,7 +1088,7 @@ class _RenameDialogState extends State<_RenameDialog> {
             if (!_valid && _text.text.isNotEmpty) ...[
               const SizedBox(height: 6),
               Text(
-                l10n.renameInvalid(forbiddenNameCharacters.split('').join(' ')),
+                t.rename.invalid(characters: forbiddenNameCharacters.split('').join(' ')),
                 style: TextStyle(fontSize: 12, color: palette.danger),
               ),
             ],
@@ -1086,11 +1096,11 @@ class _RenameDialogState extends State<_RenameDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l10n.renameCancel)),
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(t.rename.cancel)),
         FilledButton(
           onPressed: _valid ? _submit : null,
           style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius))),
-          child: Text(l10n.renameConfirm),
+          child: Text(t.rename.confirm),
         ),
       ],
     );
@@ -1144,7 +1154,7 @@ class _ShortcutDialogState extends State<_ShortcutDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
+    final t = context.t;
     final palette = Palette.of(context);
     final platform = defaultTargetPlatform;
     final meta = metaKeyName(platform);
@@ -1154,7 +1164,7 @@ class _ShortcutDialogState extends State<_ShortcutDialog> {
         owner != null && owner.toLowerCase() != libraryKey(widget.bindings.library, widget.path).toLowerCase();
 
     return AlertDialog(
-      title: Text(l10n.shortcutTitle(p.basenameWithoutExtension(widget.path))),
+      title: Text(t.shortcut.title(name: p.basenameWithoutExtension(widget.path))),
       content: SizedBox(
         width: 420,
         child: Focus(
@@ -1174,21 +1184,27 @@ class _ShortcutDialogState extends State<_ShortcutDialog> {
                   border: Border.all(color: palette.accent),
                 ),
                 child: Text(
-                  recorded?.label(platform) ?? l10n.shortcutPrompt,
+                  recorded?.label(platform) ?? t.shortcut.prompt,
                   style: recorded == null
                       ? TextStyle(fontSize: 14, color: palette.textMuted)
                       : semibold(18, color: palette.text),
                 ),
               ),
               const SizedBox(height: 8),
-              Text(l10n.shortcutHint(meta), style: TextStyle(fontSize: 12, color: palette.textMuted)),
+              Text(
+                t.shortcut.hint(meta: meta),
+                style: TextStyle(fontSize: 12, color: palette.textMuted),
+              ),
               if (recorded != null && !recorded.isAllowed) ...[
                 const SizedBox(height: 6),
-                Text(l10n.shortcutNeedsModifier(meta), style: TextStyle(fontSize: 12, color: palette.danger)),
+                Text(
+                  t.shortcut.needsModifier(meta: meta),
+                  style: TextStyle(fontSize: 12, color: palette.danger),
+                ),
               ] else if (ownedElsewhere) ...[
                 const SizedBox(height: 6),
                 Text(
-                  l10n.shortcutTaken(p.basenameWithoutExtension(owner)),
+                  t.shortcut.taken(name: p.basenameWithoutExtension(owner)),
                   style: TextStyle(fontSize: 12, color: palette.warning),
                 ),
               ],
@@ -1201,13 +1217,13 @@ class _ShortcutDialogState extends State<_ShortcutDialog> {
           TextButton(
             onPressed: () => Navigator.of(context).pop((shortcut: null)),
             style: TextButton.styleFrom(foregroundColor: palette.danger),
-            child: Text(l10n.shortcutRemove),
+            child: Text(t.shortcut.remove),
           ),
-        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l10n.shortcutCancel)),
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(t.shortcut.cancel)),
         FilledButton(
           onPressed: _canSave ? () => Navigator.of(context).pop((shortcut: recorded)) : null,
           style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius))),
-          child: Text(l10n.shortcutConfirm),
+          child: Text(t.shortcut.confirm),
         ),
       ],
     );

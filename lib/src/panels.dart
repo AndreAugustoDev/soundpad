@@ -7,8 +7,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../l10n/app_localizations.dart';
 import 'audio.dart';
+import 'i18n.dart';
 import 'model.dart';
 import 'pad.dart';
 import 'theme.dart';
@@ -54,7 +54,7 @@ class Sidebar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = Palette.of(context);
-    final l10n = AppLocalizations.of(context);
+    final t = context.t;
     final onlyRoot = categories.length == 1 && categories.first.isRoot;
 
     return Container(
@@ -80,7 +80,7 @@ class Sidebar extends StatelessWidget {
           if (!onlyRoot)
             Padding(
               padding: const EdgeInsets.only(left: 9, bottom: 4),
-              child: Text(l10n.sidebarCategories, style: TextStyle(fontSize: 11, color: palette.textMuted)),
+              child: Text(t.sidebar.categories, style: TextStyle(fontSize: 11, color: palette.textMuted)),
             ),
           Expanded(
             child: onlyRoot
@@ -92,7 +92,7 @@ class Sidebar extends StatelessWidget {
                       final category = categories[index];
                       return CategoryRow(
                         key: ValueKey(category.name),
-                        name: category.isRoot ? l10n.sidebarRootCategory : category.name,
+                        name: category.isRoot ? t.sidebar.rootCategory : category.name,
                         count: category.sounds.length,
                         selected: !searching && selected == index,
                         onTap: () => onSelect(index),
@@ -102,11 +102,11 @@ class Sidebar extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Tooltip(
-            message: '${l10n.sidebarSettings} ($settingsShortcutLabel)',
+            message: '${t.sidebar.settings} ($settingsShortcutLabel)',
             child: TextButton.icon(
               onPressed: onOpenSettings,
               icon: const Icon(Icons.settings_outlined, size: 16),
-              label: Text(l10n.sidebarSettings),
+              label: Text(t.sidebar.settings),
               style: TextButton.styleFrom(
                 alignment: AlignmentDirectional.centerStart,
                 foregroundColor: palette.textMuted,
@@ -138,7 +138,7 @@ class SearchBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = Palette.of(context);
-    final l10n = AppLocalizations.of(context);
+    final t = context.t;
 
     return Container(
       height: _searchHeight,
@@ -158,7 +158,7 @@ class SearchBox extends StatelessWidget {
               focusNode: focusNode,
               style: TextStyle(fontSize: 14, color: palette.text),
               decoration: InputDecoration.collapsed(
-                hintText: l10n.topBarSearchHint,
+                hintText: t.topBar.searchHint,
                 hintStyle: TextStyle(fontSize: 14, color: palette.textMuted),
               ),
             ),
@@ -174,7 +174,7 @@ class SearchBox extends StatelessWidget {
                   )
                 : IconButton(
                     onPressed: controller.clear,
-                    tooltip: l10n.topBarClearSearch,
+                    tooltip: t.topBar.clearSearch,
                     iconSize: 16,
                     visualDensity: VisualDensity.compact,
                     icon: const Icon(Icons.close),
@@ -201,7 +201,7 @@ class VolumeControls extends StatelessWidget {
 
   Widget _build(BuildContext context, VolumeLevels levels) {
     final palette = Palette.of(context);
-    final l10n = AppLocalizations.of(context);
+    final t = context.t;
     final (:volume, :muted) = levels;
 
     return Row(
@@ -209,7 +209,7 @@ class VolumeControls extends StatelessWidget {
       children: [
         IconButton(
           onPressed: () => audio.setMuted(!muted),
-          tooltip: muted ? l10n.topBarUnmute : l10n.topBarMute,
+          tooltip: muted ? t.topBar.unmute : t.topBar.mute,
           iconSize: 18,
           icon: Icon(muted || volume == 0 ? Icons.volume_off_outlined : Icons.volume_up_outlined),
         ),
@@ -299,7 +299,7 @@ class StatusBar extends StatelessWidget {
           ),
           IconButton(
             onPressed: onDismiss,
-            tooltip: AppLocalizations.of(context).errorsDismiss,
+            tooltip: context.t.errors.dismiss,
             iconSize: 16,
             icon: const Icon(Icons.close),
           ),
@@ -335,8 +335,8 @@ class NowPlayingBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = Palette.of(context);
-    final l10n = AppLocalizations.of(context);
-    final name = sound?.name ?? l10n.playbackUnknownSound;
+    final t = context.t;
+    final name = sound?.name ?? t.playback.unknownSound;
     final imagePath = sound?.imagePath;
     final timeStyle = TextStyle(
       fontSize: 11,
@@ -419,11 +419,11 @@ class NowPlayingBar extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           Tooltip(
-            message: l10n.playbackStopHint,
+            message: t.playback.stopHint,
             child: FilledButton.icon(
               onPressed: onStop,
               icon: const Icon(Icons.stop_rounded, size: 18),
-              label: Text(l10n.playbackStop),
+              label: Text(t.playback.stop),
               style: FilledButton.styleFrom(
                 backgroundColor: palette.accent,
                 foregroundColor: palette.onAccent,

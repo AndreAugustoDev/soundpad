@@ -3,8 +3,8 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:soundpad/l10n/app_localizations.dart';
 import 'package:soundpad/src/audio.dart';
+import 'package:soundpad/src/i18n.dart';
 import 'package:soundpad/src/preferences.dart';
 import 'package:soundpad/src/settings.dart';
 import 'package:soundpad/src/theme.dart';
@@ -13,14 +13,14 @@ void main() {
   group('SettingsController', () {
     test('starts from the system language and theme without saved preferences', () {
       final settings = SettingsController.load(Preferences.none(), const [Locale('pt', 'BR')], AudioEngine.disabled());
-      expect(settings.locale, const Locale('pt'));
+      expect(settings.locale, const Locale('pt', 'BR'));
       expect(settings.themeMode, ThemeMode.system);
     });
 
     test('notifies only on real changes', () {
       final settings = SettingsController(
         preferences: Preferences.none(),
-        locale: const Locale('en'),
+        locale: const Locale('en', 'US'),
         themeMode: ThemeMode.system,
         audio: AudioEngine.disabled(),
       );
@@ -28,14 +28,14 @@ void main() {
       settings.addListener(() => notified++);
 
       settings.setThemeMode(ThemeMode.system);
-      settings.setLocale(const Locale('en'));
+      settings.setLocale(const Locale('en', 'US'));
       expect(notified, 0);
 
       settings.setThemeMode(ThemeMode.dark);
-      settings.setLocale(const Locale('pt'));
+      settings.setLocale(const Locale('pt', 'BR'));
       expect(notified, 2);
       expect(settings.themeMode, ThemeMode.dark);
-      expect(settings.locale, const Locale('pt'));
+      expect(settings.locale, const Locale('pt', 'BR'));
     });
 
     test('monitoring is on by default and switches on the engine', () {
@@ -43,7 +43,7 @@ void main() {
       final audio = AudioEngine.disabled();
       final settings = SettingsController(
         preferences: Preferences.none(),
-        locale: const Locale('en'),
+        locale: const Locale('en', 'US'),
         themeMode: ThemeMode.system,
         audio: audio,
       );
@@ -63,7 +63,7 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(960, 640));
     final settings = SettingsController(
       preferences: Preferences.none(),
-      locale: const Locale('en'),
+      locale: const Locale('en', 'US'),
       themeMode: ThemeMode.system,
       audio: AudioEngine.disabled(),
     );
@@ -74,8 +74,8 @@ void main() {
         listenable: settings,
         builder: (context, _) => MaterialApp(
           locale: settings.locale,
-          supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: supportedLocales,
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
           theme: buildTheme(Brightness.light),
           darkTheme: buildTheme(Brightness.dark),
           themeMode: settings.themeMode,
@@ -105,10 +105,10 @@ void main() {
     expect(Theme.of(tester.element(find.byType(SettingsPage))).brightness, Brightness.dark);
 
     // The open page follows the language change at once.
-    await tester.scrollUntilVisible(find.text('Português'), 200, scrollable: find.byType(Scrollable).first);
-    await tester.tap(find.text('Português'));
+    await tester.scrollUntilVisible(find.text('Português (Brasil)'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.tap(find.text('Português (Brasil)'));
     await tester.pumpAndSettle();
-    expect(settings.locale, const Locale('pt'));
+    expect(settings.locale, const Locale('pt', 'BR'));
     await tester.scrollUntilVisible(find.text('Configurações'), -200, scrollable: find.byType(Scrollable).first);
     expect(find.text('Configurações'), findsOneWidget);
     expect(find.text('Escuro'), findsOneWidget);
@@ -131,13 +131,13 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        supportedLocales: AppLocalizations.supportedLocales,
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: supportedLocales,
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
         theme: buildTheme(Brightness.dark),
         home: SettingsPage(
           settings: SettingsController(
             preferences: Preferences.none(),
-            locale: const Locale('en'),
+            locale: const Locale('en', 'US'),
             themeMode: ThemeMode.dark,
             audio: AudioEngine.disabled(),
           ),
@@ -171,13 +171,13 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
-        supportedLocales: AppLocalizations.supportedLocales,
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: supportedLocales,
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
         theme: buildTheme(Brightness.light),
         home: SettingsPage(
           settings: SettingsController(
             preferences: Preferences.none(),
-            locale: const Locale('en'),
+            locale: const Locale('en', 'US'),
             themeMode: ThemeMode.light,
             audio: audio,
           ),

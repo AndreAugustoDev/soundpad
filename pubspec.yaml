@@ -18,12 +18,14 @@ dependencies:
   nativeapi: ^0.6.3
   path: ^1.9.1
   shared_preferences: ^2.5.6
+  slang: ^4.19.3
   yaml: ^3.1.4
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
   icons_launcher: ^3.1.0
+  slang_mcp: ^0.2.1
 
 # App icons, made by `dart run icons_launcher:create`. `task icons` first renders these PNGs from
 # assets/icon/soundpad.svg, the source of the design. Linux is left out: its generator targets Snap, and the
@@ -40,7 +42,6 @@ icons_launcher:
 
 flutter:
   uses-material-design: true
-  generate: true
   fonts:
     - family: Inter
       fonts:

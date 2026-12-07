@@ -16,7 +16,7 @@ Use the module or area the change touches:
 | --- | --- |
 | `app` | `lib/src/app.dart`: app root, main page, sync timer, in-app shortcuts, `PadAction`s, pad menu and dialogs |
 | `audio` | `lib/src/audio.dart`: the libmpv output and monitor, volume, mute, position ticks |
-| `i18n` | `lib/src/i18n.dart`, `l10n.yaml`, `locales/`: language detection and translations |
+| `i18n` | `lib/src/i18n.dart`, `slang.yaml`, `locales/`, `lib/src/strings*.g.dart`: language detection and translations |
 | `ui` | `lib/src/ui.dart`, `lib/src/pad.dart`, `lib/src/panels.dart`: pads, panels, grid sizing, drawn icons |
 | `theme` | `lib/src/theme.dart`: palettes, radii, fonts, `ThemeData` |
 | `covers` | `lib/src/covers.dart`: setting a pad's image from a file or URL |
@@ -67,7 +67,7 @@ SKILL.md's [Choosing the type](SKILL.md#choosing-the-type) applies. Cases specif
 
 | Files changed | Run |
 | --- | --- |
-| Any `.dart` file, `pubspec.yaml`, `pubspec.lock`, `analysis_options.yaml`, `locales/*.arb` | `dart format --output=none --set-exit-if-changed .`, `flutter analyze` with **no** issues, and `flutter test` (`AGENTS.md` §6) |
+| Any `.dart` file, `pubspec.yaml`, `pubspec.lock`, `analysis_options.yaml`, `slang.yaml`, `locales/*.i18n.json` | `dart format --output=none --set-exit-if-changed .`, `flutter analyze` with **no** issues, and `flutter test` (`AGENTS.md` §6) |
 | `lib/src/app.dart`, `pad.dart`, `panels.dart`, `theme.dart`, `ui.dart`, a runner, or anything visible | Also run the app (`flutter run -d windows`, `linux` or `macos`, from the repository root) and look at the change in **both light and dark themes** |
 | Only `*.md`, `.agents/`, `.gitignore`, `.gitattributes` | No Flutter checks. For git files, confirm with `git check-ignore -v <path>` / `git check-attr -a <path>` |
 
@@ -89,7 +89,7 @@ Split along the scopes above. In this repository that usually means separate com
 ## Always commit / never commit
 
 - **Commit** `pubspec.lock`: this is an application, so the lock file pins the build.
-- **Never commit** `sounds/` (local third-party audio and cover images; ignored, do not force-add it), `build/`, `.dart_tool/`, the generated `lib/l10n/`, `*.log`, `.claude/worktrees/`, `.claude/settings.local.json`, or binaries (`*.exe`, `*.dll`, `*.pdb`).
+- **Never commit** `sounds/` (local third-party audio and cover images; ignored, do not force-add it), `build/`, `.dart_tool/`, `*.log`, `.claude/worktrees/`, `.claude/settings.local.json`, or binaries (`*.exe`, `*.dll`, `*.pdb`).
 - If an audio or image file shows up outside `sounds/` (other than the runner icons), ask before staging it (`git status --untracked-files=all` lists the files inside new folders).
 
 ## Examples from this codebase
