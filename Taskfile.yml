@@ -35,6 +35,9 @@ tasks:
     vars:
       TARGET: '{{.TARGET | default .HOST_TARGET}}'
     cmds:
+      # A debug build leaves its 89 MB Dart kernel in build/flutter_assets, and the release would copy it along
+      # although it runs the AOT code in app.so.
+      - rm -f build/flutter_assets/kernel_blob.bin
       - flutter build {{.TARGET}} --release --obfuscate --split-debug-info=build/symbols --tree-shake-icons
 
   icons:
