@@ -272,6 +272,8 @@ ThemeData buildTheme(Brightness brightness) {
       disabledActiveTrackColor: p.textMuted,
       disabledThumbColor: p.textMuted,
       disabledInactiveTrackColor: p.border,
+      valueIndicatorColor: p.accent,
+      valueIndicatorTextStyle: semibold(12, color: p.onAccent),
     ),
     textSelectionTheme: TextSelectionThemeData(cursorColor: p.accent, selectionColor: p.accent.withValues(alpha: 0.35)),
     iconButtonTheme: IconButtonThemeData(

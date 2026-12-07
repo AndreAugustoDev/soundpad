@@ -40,4 +40,34 @@ void main() {
     await tester.pump();
     expect(find.byType(Slider), findsOneWidget);
   });
+
+  testWidgets('compact VolumeControls are narrower and hide the percentage', (tester) async {
+    final output = FakePlayer()..devices = [(id: 'wasapi/{2}', name: 'CABLE Input')];
+    final engine = AudioEngine.withPlayers(output, FakePlayer());
+    addTearDown(engine.dispose);
+    await engine.setOutputDevice('CABLE Input');
+
+    Future<double> widthOf({required bool compact}) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildTheme(Brightness.light),
+          supportedLocales: supportedLocales,
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          home: Scaffold(
+            body: Center(
+              child: VolumeControls(audio: engine, compact: compact),
+            ),
+          ),
+        ),
+      );
+      return tester.getSize(find.byType(VolumeControls)).width;
+    }
+
+    final full = await widthOf(compact: false);
+    expect(find.text('80%'), findsNWidgets(2));
+    final compact = await widthOf(compact: true);
+    expect(find.text('80%'), findsNothing);
+    expect(find.byType(Slider), findsNWidgets(2));
+    expect(compact, lessThan(full));
+  });
 }

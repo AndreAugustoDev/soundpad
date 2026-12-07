@@ -751,18 +751,23 @@ class _HomePageState extends State<HomePage> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: SearchBox(
-                                    controller: _search,
-                                    focusNode: _searchFocus,
-                                    shortcutLabel: _useMeta ? '⌘F' : 'Ctrl+F',
+                            LayoutBuilder(
+                              builder: (context, constraints) => Row(
+                                children: [
+                                  Expanded(
+                                    child: SearchBox(
+                                      controller: _search,
+                                      focusNode: _searchFocus,
+                                      shortcutLabel: _useMeta ? '⌘F' : 'Ctrl+F',
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(width: 12),
-                                VolumeControls(audio: _audio),
-                              ],
+                                  const SizedBox(width: 12),
+                                  VolumeControls(
+                                    audio: _audio,
+                                    compact: constraints.maxWidth < volumeControlsFullWidth,
+                                  ),
+                                ],
+                              ),
                             ),
                             Expanded(child: _buildGrid(context)),
                           ],

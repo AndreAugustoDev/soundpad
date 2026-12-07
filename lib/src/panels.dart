@@ -121,7 +121,11 @@ class Sidebar extends StatelessWidget {
   }
 }
 
-/// Pill-shaped search box with its shortcut hint, or a clear button while searching.
+/// Narrowest [SearchBox] that still shows its shortcut hint next to the placeholder.
+const double _searchHintMinWidth = 220;
+
+/// Pill-shaped search box with its shortcut hint, or a clear button while searching. The hint is left out when the
+/// box is too narrow for it, so the placeholder stays readable.
 class SearchBox extends StatelessWidget {
   /// Creates the search box editing [controller], focused through [focusNode].
   const SearchBox({super.key, required this.controller, required this.focusNode, required this.shortcutLabel});
@@ -137,6 +141,12 @@ class SearchBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) => _build(context, constraints.maxWidth >= _searchHintMinWidth),
+    );
+  }
+
+  Widget _build(BuildContext context, bool showHint) {
     final palette = Palette.of(context);
     final t = context.t;
 
@@ -166,12 +176,17 @@ class SearchBox extends StatelessWidget {
           ValueListenableBuilder<TextEditingValue>(
             valueListenable: controller,
             builder: (context, value, _) => value.text.isEmpty
-                ? Container(
-                    margin: const EdgeInsets.only(right: 4),
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                    decoration: BoxDecoration(color: palette.surfaceHover, borderRadius: BorderRadius.circular(5)),
-                    child: Text(shortcutLabel, style: TextStyle(fontSize: 11, color: palette.textMuted)),
-                  )
+                ? !showHint
+                      ? const SizedBox.shrink()
+                      : Container(
+                          margin: const EdgeInsets.only(right: 4),
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                          decoration: BoxDecoration(
+                            color: palette.surfaceHover,
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                          child: Text(shortcutLabel, style: TextStyle(fontSize: 11, color: palette.textMuted)),
+                        )
                 : IconButton(
                     onPressed: controller.clear,
                     tooltip: t.topBar.clearSearch,
@@ -186,21 +201,26 @@ class SearchBox extends StatelessWidget {
   }
 }
 
+/// Width the top bar needs for [VolumeControls] at full size next to a usable search box; below it, pass
+/// `compact: true`.
+const double volumeControlsFullWidth = 600;
+
 /// Volume controls of the top bar: a mute toggle, a slider and the percentage for each player that can be heard.
 ///
-/// Shows one row for the output while it plays alone, and two stacked rows while the monitor repeats the sound on
-/// the system default ([AudioEngine.monitorActive]): the output's (remote, the chosen device) and the monitor's
-/// (local, what the user hears). Listens to [AudioEngine.levels] and [AudioEngine.monitorLevels] itself, so
-/// dragging a slider rebuilds its row and nothing else.
+/// Shows one control for the output while it plays alone, and two side by side while the monitor repeats the sound
+/// on the system default ([AudioEngine.monitorActive]): the output's (remote, the chosen device) and the monitor's
+/// (local, what the user hears). When [compact], the sliders are shorter and the percentage shows only while
+/// dragging. Listens to [AudioEngine.levels] and [AudioEngine.monitorLevels] itself, so dragging a slider rebuilds
+/// its control and nothing else.
 class VolumeControls extends StatelessWidget {
-  /// Creates the controls of [audio].
-  const VolumeControls({super.key, required this.audio});
+  /// Creates the controls of [audio], shortened when [compact].
+  const VolumeControls({super.key, required this.audio, this.compact = false});
 
   /// Engine whose volumes are shown and changed.
   final AudioEngine audio;
 
-  /// Height of one row while two are stacked, so both fit the search box's height.
-  static const double _denseRowHeight = _searchHeight / 2;
+  /// Whether the top bar is narrow, so both controls fit next to the search box.
+  final bool compact;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -209,7 +229,7 @@ class VolumeControls extends StatelessWidget {
       final t = context.t.topBar;
       final device = audio.outputDevice;
       if (device == null || !audio.monitorActive) {
-        return _VolumeRow(
+        return _VolumeControl(
           levels: audio.levels,
           onVolume: audio.setVolume,
           onMuted: audio.setMuted,
@@ -218,28 +238,31 @@ class VolumeControls extends StatelessWidget {
           unmuteTooltip: t.unmute,
         );
       }
-      return Column(
+      return Row(
         mainAxisSize: MainAxisSize.min,
+        spacing: compact ? 0 : 12,
         children: [
-          _VolumeRow(
+          _VolumeControl(
             levels: audio.levels,
             onVolume: audio.setVolume,
             onMuted: audio.setMuted,
             icon: Icons.cable,
+            mutedIcon: Icons.volume_off_outlined,
             muteTooltip: t.muteOutput(device: device),
             unmuteTooltip: t.unmuteOutput(device: device),
             label: t.outputVolume(device: device),
-            height: _denseRowHeight,
+            compact: compact,
           ),
-          _VolumeRow(
+          _VolumeControl(
             levels: audio.monitorLevels,
             onVolume: audio.setMonitorVolume,
             onMuted: audio.setMonitorMuted,
             icon: Icons.headphones_outlined,
+            mutedIcon: Icons.headset_off_outlined,
             muteTooltip: t.muteMonitor,
             unmuteTooltip: t.unmuteMonitor,
             label: t.monitorVolume,
-            height: _denseRowHeight,
+            compact: compact,
           ),
         ],
       );
@@ -248,32 +271,36 @@ class VolumeControls extends StatelessWidget {
 }
 
 /// Mute toggle, slider and percentage of one player's [levels].
-class _VolumeRow extends StatelessWidget {
-  const _VolumeRow({
+class _VolumeControl extends StatelessWidget {
+  const _VolumeControl({
     required this.levels,
     required this.onVolume,
     required this.onMuted,
     required this.icon,
+    this.mutedIcon = Icons.volume_off_outlined,
     required this.muteTooltip,
     required this.unmuteTooltip,
     this.label,
-    this.height,
+    this.compact = false,
   });
 
   final ValueListenable<VolumeLevels> levels;
   final ValueChanged<double> onVolume;
   final ValueChanged<bool> onMuted;
 
-  /// Icon of the toggle while sound is on; a crossed-out speaker replaces it while muted or at zero.
+  /// Icon of the toggle while sound is on.
   final IconData icon;
+
+  /// Icon of the toggle while muted or at zero.
+  final IconData mutedIcon;
   final String muteTooltip;
   final String unmuteTooltip;
 
-  /// Semantic label of the slider, telling the rows apart.
+  /// Semantic label of the slider, telling the controls apart.
   final String? label;
 
-  /// Fixed height of a dense row; `null` for the regular size.
-  final double? height;
+  /// Whether to shorten the slider and show the percentage only while dragging.
+  final bool compact;
 
   @override
   Widget build(BuildContext context) =>
@@ -282,36 +309,36 @@ class _VolumeRow extends StatelessWidget {
   Widget _build(BuildContext context, VolumeLevels levels) {
     final palette = Palette.of(context);
     final (:volume, :muted) = levels;
-    final height = this.height;
-    final dense = height != null;
+    final percent = '${(volume * 100).round()}%';
 
-    Widget slider = Slider(value: volume, onChanged: muted ? null : onVolume);
+    Widget slider = Slider(
+      value: volume,
+      onChanged: muted ? null : onVolume,
+      label: compact ? percent : null,
+      showValueIndicator: compact ? ShowValueIndicator.onDrag : ShowValueIndicator.never,
+    );
     if (label case final label?) slider = Semantics(label: label, child: slider);
 
-    return SizedBox(
-      height: height,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          IconButton(
-            onPressed: () => onMuted(!muted),
-            tooltip: muted ? unmuteTooltip : muteTooltip,
-            iconSize: dense ? 14 : 18,
-            padding: dense ? EdgeInsets.zero : null,
-            constraints: dense ? BoxConstraints.tightFor(width: 40, height: height) : null,
-            icon: Icon(muted || volume == 0 ? Icons.volume_off_outlined : icon),
-          ),
-          SizedBox(width: 90, child: slider),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          onPressed: () => onMuted(!muted),
+          tooltip: muted ? unmuteTooltip : muteTooltip,
+          iconSize: 20,
+          icon: Icon(muted || volume == 0 ? mutedIcon : icon),
+        ),
+        SizedBox(width: compact ? 56 : 90, child: slider),
+        if (!compact)
           SizedBox(
             width: 40,
             child: Text(
-              '${(volume * 100).round()}%',
+              percent,
               textAlign: TextAlign.right,
-              style: TextStyle(fontSize: 11, height: 1, color: palette.textMuted),
+              style: TextStyle(fontSize: 11, color: palette.textMuted),
             ),
           ),
-        ],
-      ),
+      ],
     );
   }
 }
