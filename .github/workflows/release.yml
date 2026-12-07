@@ -61,12 +61,17 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # The packages `task package` leaves in build/dist: an archive on every system, an installer on Windows.
           - system: windows
             runs-on: windows-2025
+            archive: soundpad-*-windows-x64-portable.zip
+            installer: soundpad-*-windows-x64-setup.exe
           - system: linux
             runs-on: ubuntu-24.04
+            archive: soundpad-*-linux-x64.tar.xz
           - system: macos
             runs-on: macos-15
+            archive: soundpad-*-macos.zip
     runs-on: ${{ matrix.runs-on }}
     steps:
       - uses: actions/checkout@v7
@@ -112,10 +117,21 @@ jobs:
           done < <(find "$app" -type f -print0)
           exit $status
 
-      - uses: actions/upload-artifact@v7
+      # One artifact per package, uploaded as is (archive: false), so each downloads alone and the zips are not
+      # zipped again. Such an artifact is named after its file.
+      - name: Upload the ${{ matrix.system }} archive
+        uses: actions/upload-artifact@v7
         with:
-          name: soundpad-${{ matrix.system }}
-          path: build/dist/soundpad-*
+          path: build/dist/${{ matrix.archive }}
+          archive: false
+          if-no-files-found: error
+
+      - name: Upload the ${{ matrix.system }} installer
+        if: matrix.installer
+        uses: actions/upload-artifact@v7
+        with:
+          path: build/dist/${{ matrix.installer }}
+          archive: false
           if-no-files-found: error
 
       # Kept apart from the downloads: they decode obfuscated crash stack traces (`flutter symbolize`).
@@ -146,6 +162,8 @@ jobs:
           pattern: soundpad-*
           path: dist
           merge-multiple: true
+          # Keep the packages as uploaded: the zips would otherwise be extracted.
+          skip-decompress: true
 
       - name: Create the draft release
         env:

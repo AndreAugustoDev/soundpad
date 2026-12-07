@@ -54,7 +54,7 @@ Wherever it is installed or extracted, the app keeps its library in a `Soundpad`
 
 The [Release workflow](.github/workflows/release.yml) runs `task check`, then `task package` on Windows, Linux (Ubuntu 24.04, x64) and macOS runners, with the Flutter version pinned in it:
 
-- **By hand**, from **Actions › Release › Run workflow** on any branch: the packages and each system's `build/symbols` come out as artifacts of the run.
+- **By hand**, from **Actions › Release › Run workflow** on any branch: each package comes out as an artifact of its own, as is (the installer, the portable zip, the tarball and the macOS zip), and each system's `build/symbols` as a zipped one.
 - **On a version tag**, e.g. `git tag v0.2.0 && git push origin v0.2.0`: the same, plus a **draft** GitHub release with the packages and the version's section of [`CHANGELOG.md`](CHANGELOG.md) as notes (`task notes` prints it), to review and publish on GitHub. The tag has to match the `version` in `pubspec.yaml` and the changelog has to have that version, or the run fails before building. The steps are in [Releasing](CONTRIBUTING.md#releasing).
 
 On macOS the run also checks with `lipo` that every binary in `soundpad.app` holds both `x86_64` and `arm64`, so the one zip serves Intel and Apple silicon Macs.
