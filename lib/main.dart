@@ -12,8 +12,8 @@ import 'data/repositories/playback/audio_engine.dart';
 import 'data/services/folders.dart';
 import 'data/services/hotkeys/system_hotkeys.dart';
 import 'data/services/preferences.dart';
-import 'src/app.dart';
-import 'src/theme.dart';
+import 'ui/app.dart';
+import 'ui/core/themes/theme.dart';
 import 'utils/logging.dart';
 
 final Logger _log = Logger('main');

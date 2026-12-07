@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:soundpad/src/theme.dart';
+import 'package:soundpad/ui/core/themes/theme.dart';
 
 /// The effective text style of the widget showing [text].
 TextStyle styleOf(WidgetTester tester, String text) => DefaultTextStyle.of(tester.element(find.text(text))).style;

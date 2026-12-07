@@ -6,10 +6,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:soundpad/data/repositories/playback/audio_engine.dart';
 import 'package:soundpad/data/services/preferences.dart';
-import 'package:soundpad/src/app.dart';
-import 'package:soundpad/src/pad.dart';
-import 'package:soundpad/src/settings.dart';
-import 'package:soundpad/src/theme.dart';
+import 'package:soundpad/ui/app.dart';
+import 'package:soundpad/ui/core/themes/theme.dart';
+import 'package:soundpad/ui/home/widgets/category_row.dart';
+import 'package:soundpad/ui/home/widgets/home_screen.dart';
+import 'package:soundpad/ui/home/widgets/sound_pad.dart';
+import 'package:soundpad/ui/settings/view_model/settings_view_model.dart';
+import 'package:soundpad/ui/settings/widgets/settings_screen.dart';
 
 void main() {
   late Directory root;
@@ -82,17 +85,17 @@ void main() {
 
     await tester.tap(find.byTooltip('Settings (Ctrl+,)'));
     await tester.pumpAndSettle();
-    expect(find.byType(SettingsPage), findsOneWidget);
+    expect(find.byType(SettingsScreen), findsOneWidget);
     // Esc closes the page without reaching the main window's handler.
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
-    expect(find.byType(SettingsPage), findsNothing);
+    expect(find.byType(SettingsScreen), findsNothing);
 
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.comma);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await tester.pumpAndSettle();
-    expect(find.byType(SettingsPage), findsOneWidget);
+    expect(find.byType(SettingsScreen), findsOneWidget);
 
     await unmount(tester);
   });
@@ -134,7 +137,7 @@ void main() {
     await touch(tester, ['bell.mp3']);
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 700)));
     // No frames are drawn while hidden, so a sync that found the file would only have marked the page dirty.
-    expect(tester.element(find.byType(HomePage)).dirty, isFalse);
+    expect(tester.element(find.byType(HomeScreen)).dirty, isFalse);
 
     // Showing the window catches up at once.
     // Real I/O, so it runs outside the fake clock.
@@ -157,7 +160,7 @@ void main() {
 
   testWidgets('follows a switch to another library folder', (tester) async {
     await touch(tester, ['old/memes/airhorn.mp3', 'new/drums/kick.wav', 'new/drums/snare.wav']);
-    final settings = SettingsController(
+    final settings = SettingsViewModel(
       preferences: Preferences.none(),
       locale: const Locale('en', 'US'),
       themeMode: ThemeMode.dark,
@@ -169,7 +172,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           theme: buildTheme(Brightness.dark),
-          home: HomePage(audio: audio, settings: settings),
+          home: HomeScreen(audio: audio, settings: settings),
         ),
       );
       await Future<void>.delayed(const Duration(milliseconds: 300));

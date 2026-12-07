@@ -1,11 +1,11 @@
-# slang: generates lib/src/strings*.g.dart from locales/<language>-<COUNTRY>.i18n.json (en-US, pt-BR).
+# slang: generates lib/ui/core/localization/strings*.g.dart from locales/<language>-<COUNTRY>.i18n.json (en-US, pt-BR).
 # Run `task i18n` after editing them.
 # Dart-only output (no slang_flutter): the app picks the translations of the MaterialApp's locale itself (i18n.dart).
 base_locale: en-US
 fallback_strategy: none
 input_directory: locales
 input_file_pattern: .i18n.json
-output_directory: lib/src
+output_directory: lib/ui/core/localization
 output_file_name: strings.g.dart
 lazy: false
 locale_handling: false

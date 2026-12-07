@@ -34,7 +34,7 @@ tasks:
       - flutter run -d {{.TARGET}}
 
   i18n:
-    desc: Generate the translations (lib/src/strings*.g.dart) from locales/ with slang
+    desc: Generate the translations (lib/ui/core/localization/strings*.g.dart) from locales/ with slang
     cmds:
       - dart run slang
 

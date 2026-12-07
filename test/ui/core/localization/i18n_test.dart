@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:soundpad/data/services/preferences.dart';
-import 'package:soundpad/src/i18n.dart';
+import 'package:soundpad/ui/core/localization/i18n.dart';
 
 /// Messages of a slang file by dotted key (`topBar.searchHint`), without `@` comment entries.
 Map<String, String> _messages(File file) {

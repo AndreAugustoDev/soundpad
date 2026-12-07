@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:soundpad/data/repositories/playback/audio_engine.dart';
-import 'package:soundpad/src/i18n.dart';
-import 'package:soundpad/src/panels.dart';
-import 'package:soundpad/src/theme.dart';
+import 'package:soundpad/ui/core/localization/i18n.dart';
+import 'package:soundpad/ui/core/themes/theme.dart';
+import 'package:soundpad/ui/home/widgets/volume_controls.dart';
 
-import 'data/repositories/playback/audio_engine_test.dart' show FakePlayer;
+import '../../../data/repositories/playback/audio_engine_test.dart' show FakePlayer;
 
 void main() {
   testWidgets('VolumeControls shows a second slider while the monitor plays', (tester) async {

@@ -1,29 +1,26 @@
-/// Custom-painted widgets: the square sound pad, its marquee title and the sidebar category row.
+/// The square sound pad and the decoding of its cover.
 library;
 
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../data/repositories/playback/audio_engine.dart';
-import '../domain/models/sound_item.dart';
-import 'theme.dart';
-import 'ui.dart';
-
-/// Marquee scroll speed in logical pixels per second.
-const double tickerSpeed = 35;
+import '../../../data/repositories/playback/audio_engine.dart';
+import '../../../domain/models/sound_item.dart';
+import '../../../utils/format.dart';
+import '../../core/themes/pad_colors.dart';
+import '../../core/themes/theme.dart';
+import '../../core/widgets/drawn_icons.dart';
+import '../../core/widgets/marquee.dart';
+import 'pad_layout.dart';
 
 /// Time the hover highlight of a pad or row takes to fade in or out.
 const Duration hoverFade = Duration(milliseconds: 120);
 
 /// Height of the progress strip along the bottom of the playing pad.
 const double progressHeight = 4;
-
-/// Text between two copies of a scrolling title.
-const String _marqueeGap = '      •      ';
 
 /// A square sound pad drawn as a rounded card.
 ///
@@ -394,205 +391,4 @@ class _PadIconPainter extends CustomPainter {
       old.iconColor != iconColor ||
       old.accent != accent ||
       old.titleBand != titleBand;
-}
-
-/// A one-line title: truncated with `…` at rest, scrolling while [active] when it does not fit [width].
-///
-/// The ticker runs only while the title scrolls, so idle pads cost no frames.
-class Marquee extends StatefulWidget {
-  /// Creates a title showing [text] in [style] within [width] logical pixels.
-  const Marquee({super.key, required this.text, required this.style, required this.width, required this.active});
-
-  /// Text to show.
-  final String text;
-
-  /// Style of the text.
-  final TextStyle style;
-
-  /// Width available to the text.
-  final double width;
-
-  /// Whether the text may scroll (pad hovered or playing).
-  final bool active;
-
-  @override
-  State<Marquee> createState() => _MarqueeState();
-}
-
-class _MarqueeState extends State<Marquee> with SingleTickerProviderStateMixin {
-  late final Ticker _ticker = createTicker((elapsed) => _offset.value = elapsed);
-  final ValueNotifier<Duration> _offset = ValueNotifier(Duration.zero);
-  TextPainter? _loop;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _sync();
-  }
-
-  @override
-  void didUpdateWidget(Marquee oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    // The pad rebuilds the title on every frame of its hover fade: measure only when the result can change.
-    if (oldWidget.text != widget.text ||
-        oldWidget.style != widget.style ||
-        oldWidget.width != widget.width ||
-        oldWidget.active != widget.active) {
-      _sync();
-    }
-  }
-
-  /// Measures the text and starts or stops scrolling.
-  void _sync() {
-    final scaler = MediaQuery.textScalerOf(context);
-    final full = TextPainter(
-      text: TextSpan(text: widget.text, style: widget.style),
-      textDirection: TextDirection.ltr,
-      maxLines: 1,
-      textScaler: scaler,
-    )..layout();
-    final scrolls = widget.active && full.width > widget.width;
-    full.dispose();
-
-    if (scrolls) {
-      _loop?.dispose();
-      _loop = TextPainter(
-        text: TextSpan(text: '${widget.text}$_marqueeGap', style: widget.style),
-        textDirection: TextDirection.ltr,
-        maxLines: 1,
-        textScaler: scaler,
-      )..layout();
-      if (!_ticker.isActive) _ticker.start();
-    } else {
-      if (_ticker.isActive) _ticker.stop();
-      _offset.value = Duration.zero;
-      _loop?.dispose();
-      _loop = null;
-    }
-  }
-
-  @override
-  void dispose() {
-    _ticker.dispose();
-    _offset.dispose();
-    _loop?.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final loop = _loop;
-    if (loop == null) {
-      return Text(widget.text, style: widget.style, maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis);
-    }
-    return SizedBox(
-      width: widget.width,
-      height: loop.height,
-      child: ClipRect(child: CustomPaint(painter: _MarqueePainter(loop, _offset))),
-    );
-  }
-}
-
-class _MarqueePainter extends CustomPainter {
-  _MarqueePainter(this.loop, this.elapsed) : super(repaint: elapsed);
-
-  final TextPainter loop;
-  final ValueListenable<Duration> elapsed;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final itemWidth = loop.width;
-    if (itemWidth <= 0) return;
-    final seconds = elapsed.value.inMicroseconds / Duration.microsecondsPerSecond;
-    var x = -((seconds * tickerSpeed) % itemWidth);
-    while (x < size.width) {
-      loop.paint(canvas, Offset(x, 0));
-      x += itemWidth;
-    }
-  }
-
-  @override
-  bool shouldRepaint(_MarqueePainter old) => old.loop != loop;
-}
-
-/// One category of the sidebar: folder icon, name and sound count, highlighted when selected.
-class CategoryRow extends StatefulWidget {
-  /// Creates the row of category [name] holding [count] sounds.
-  const CategoryRow({super.key, required this.name, required this.count, required this.selected, required this.onTap});
-
-  /// Category name.
-  final String name;
-
-  /// Number of sounds in the category.
-  final int count;
-
-  /// Whether this category's pads are shown.
-  final bool selected;
-
-  /// Called when the row is clicked.
-  final VoidCallback onTap;
-
-  @override
-  State<CategoryRow> createState() => _CategoryRowState();
-}
-
-class _CategoryRowState extends State<CategoryRow> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = Palette.of(context);
-    final selected = widget.selected;
-
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: widget.name,
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _hovered = true),
-        onExit: (_) => setState(() => _hovered = false),
-        child: GestureDetector(
-          onTap: widget.onTap,
-          child: TweenAnimationBuilder<double>(
-            tween: Tween(end: _hovered ? 1 : 0),
-            duration: hoverFade,
-            builder: (context, hover, _) {
-              final fill = selected ? palette.accent.withValues(alpha: 0.16) : palette.surface.withValues(alpha: hover);
-              final textColor = selected
-                  ? palette.text
-                  : Color.lerp(palette.textMuted, palette.text, hover) ?? palette.text;
-              return Container(
-                height: 32,
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                decoration: BoxDecoration(color: fill, borderRadius: BorderRadius.circular(radius)),
-                child: Row(
-                  children: [
-                    Icon(selected ? Icons.folder : Icons.folder_outlined, size: 15, color: textColor),
-                    const SizedBox(width: 9),
-                    Expanded(
-                      child: Text(
-                        widget.name,
-                        maxLines: 1,
-                        softWrap: false,
-                        overflow: TextOverflow.ellipsis,
-                        style: selected
-                            ? semibold(13.5, color: textColor)
-                            : TextStyle(fontSize: 13.5, color: textColor),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      '${widget.count}',
-                      style: TextStyle(fontSize: 11, color: selected ? palette.accent : palette.textMuted),
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
-        ),
-      ),
-    );
-  }
 }

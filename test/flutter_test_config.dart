@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:soundpad/src/theme.dart';
+import 'package:soundpad/ui/core/themes/theme.dart';
 
 /// Loads the bundled fonts before any test runs, as the app does before its first frame: a font that finished
 /// loading during a widget test would schedule a relayout after the test ends.

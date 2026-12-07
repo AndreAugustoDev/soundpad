@@ -1,4 +1,4 @@
-/// Application root and main page: library sync, playback wiring, search, shortcuts and deferred actions.
+/// The main window: library sync, playback wiring, search, shortcuts and deferred actions.
 library;
 
 import 'dart:async';
@@ -10,26 +10,35 @@ import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
-import '../data/repositories/library/covers.dart';
-import '../data/repositories/library/rename.dart';
-import '../data/repositories/playback/audio_engine.dart';
-import '../data/repositories/shortcuts/hotkey_bindings.dart';
-import '../data/repositories/shortcuts/shortcuts_file.dart';
-import '../data/services/hotkeys/system_hotkeys.dart';
-import '../data/services/library_scanner.dart';
-import '../data/services/preferences.dart';
-import '../domain/models/category_tab.dart';
-import '../domain/models/names.dart';
-import '../domain/models/shortcut.dart';
-import '../domain/models/sound_item.dart';
-import '../utils/io.dart';
-import 'dialogs.dart';
-import 'i18n.dart';
-import 'pad.dart';
-import 'panels.dart';
-import 'settings.dart';
-import 'theme.dart';
-import 'ui.dart';
+import '../../../data/repositories/library/covers.dart';
+import '../../../data/repositories/library/rename.dart';
+import '../../../data/repositories/playback/audio_engine.dart';
+import '../../../data/repositories/shortcuts/hotkey_bindings.dart';
+import '../../../data/repositories/shortcuts/shortcuts_file.dart';
+import '../../../data/services/hotkeys/system_hotkeys.dart';
+import '../../../data/services/library_scanner.dart';
+import '../../../domain/models/category_tab.dart';
+import '../../../domain/models/names.dart';
+import '../../../domain/models/shortcut.dart';
+import '../../../domain/models/sound_item.dart';
+import '../../../utils/io.dart';
+import '../../core/localization/i18n.dart';
+import '../../core/themes/theme.dart';
+import '../../pad_menu/widgets/cover_dialog.dart';
+import '../../pad_menu/widgets/delete_dialog.dart';
+import '../../pad_menu/widgets/rename_dialog.dart';
+import '../../pad_menu/widgets/shortcut_dialog.dart';
+import '../../settings/view_model/settings_view_model.dart';
+import '../../settings/widgets/settings_screen.dart';
+import '../view_model/pad_action.dart';
+import '../view_model/status_error.dart';
+import 'bottom_bars.dart';
+import 'empty_state.dart';
+import 'pad_layout.dart';
+import 'search_box.dart';
+import 'sidebar.dart';
+import 'sound_pad.dart';
+import 'volume_controls.dart';
 
 final Logger _log = Logger('app');
 
@@ -48,225 +57,10 @@ final SingleActivator searchShortcut = SingleActivator(LogicalKeyboardKey.keyF, 
 /// Opens the settings page.
 final SingleActivator settingsShortcut = SingleActivator(LogicalKeyboardKey.comma, control: !_useMeta, meta: _useMeta);
 
-/// Root widget: applies the interface language and theme held by its [SettingsController].
-class SoundpadApp extends StatefulWidget {
-  /// Creates the app reading its saved settings from [preferences]; the sounds come from the saved library folder,
-  /// or [soundsDir] when none was chosen.
-  const SoundpadApp({
-    super.key,
-    required this.preferences,
-    required this.soundsDir,
-    required this.audio,
-    this.hotkeys = const NoHotkeys(),
-  });
-
-  /// Playback engine, owned and disposed by the caller.
-  final AudioEngine audio;
-
-  /// Registers the sounds' keyboard shortcuts with the system.
-  final HotkeyRegistrar hotkeys;
-
-  /// Saved settings.
-  final Preferences preferences;
-
-  /// Absolute path of the default sounds library.
-  final Directory soundsDir;
-
-  @override
-  State<SoundpadApp> createState() => _SoundpadAppState();
-}
-
-class _SoundpadAppState extends State<SoundpadApp> {
-  late final SettingsController _settings = SettingsController.load(
-    widget.preferences,
-    WidgetsBinding.instance.platformDispatcher.locales,
-    widget.audio,
-    widget.soundsDir,
-  );
-
-  @override
-  void dispose() {
-    _settings.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: _settings,
-    builder: (context, _) => MaterialApp(
-      title: 'Soundpad',
-      debugShowCheckedModeBanner: false,
-      locale: _settings.locale,
-      supportedLocales: supportedLocales,
-      localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      theme: buildTheme(Brightness.light),
-      darkTheme: buildTheme(Brightness.dark),
-      themeMode: _settings.themeMode,
-      home: HomePage(audio: widget.audio, settings: _settings, hotkeys: widget.hotkeys),
-    ),
-  );
-}
-
-/// A user-facing error, stored unformatted so it follows language changes.
-sealed class StatusError {
-  const StatusError(this.path, this.error);
-
-  /// Path the failed operation was about.
-  final String path;
-
-  /// Description of the cause, from the operating system.
-  final String error;
-
-  /// The message in the active language.
-  String message(Translations t);
-}
-
-/// The sounds folder could not be created.
-final class CreateFolderError extends StatusError {
-  /// Creates the error for [path] failing with [error].
-  const CreateFolderError(super.path, super.error);
-
-  @override
-  String message(Translations t) => t.errors.createFolderFailed(path: path, error: error);
-}
-
-/// A sound file could not be deleted.
-final class DeleteError extends StatusError {
-  /// Creates the error for [path] failing with [error].
-  const DeleteError(super.path, super.error);
-
-  @override
-  String message(Translations t) => t.errors.deleteFailed(path: path, error: error);
-}
-
-/// A sound's cover could not be set.
-final class CoverError extends StatusError {
-  /// Creates the error for the sound at [path] failing with [problem], described by [error].
-  const CoverError(super.path, this.problem, super.error);
-
-  /// What went wrong.
-  final CoverProblem problem;
-
-  @override
-  String message(Translations t) {
-    final name = p.basenameWithoutExtension(path);
-    return switch (problem) {
-      CoverProblem.notImage => t.errors.coverNotImage(name: name),
-      CoverProblem.tooLarge => t.errors.coverTooLarge(name: name, maxMb: maxCoverBytes ~/ (1024 * 1024)),
-      CoverProblem.download => t.errors.coverDownloadFailed(name: name, error: error),
-      CoverProblem.file => t.errors.coverSaveFailed(name: name, error: error),
-    };
-  }
-}
-
-/// A sound could not be renamed.
-final class RenameError extends StatusError {
-  /// Creates the error for the sound at [path] failing with [problem]; [error] is the operating system's
-  /// description, or the wanted name when it is taken.
-  const RenameError(super.path, this.problem, super.error);
-
-  /// What went wrong.
-  final RenameProblem problem;
-
-  @override
-  String message(Translations t) => switch (problem) {
-    RenameProblem.exists => t.errors.renameExists(name: error),
-    RenameProblem.file => t.errors.renameFailed(name: p.basenameWithoutExtension(path), error: error),
-  };
-}
-
-/// Why a keyboard shortcut does not work.
-enum ShortcutProblem {
-  /// The system refused it, as when another app owns it.
-  unavailable,
-
-  /// The shortcuts file could not be written.
-  save,
-}
-
-/// A keyboard shortcut could not be registered or saved.
-final class ShortcutError extends StatusError {
-  /// Creates the error for [problem]: [path] is the sound for [ShortcutProblem.unavailable], with its [keys], and
-  /// the shortcuts file for [ShortcutProblem.save]; [error] is the system's description.
-  const ShortcutError(super.path, this.problem, super.error, {this.keys = ''});
-
-  /// What went wrong.
-  final ShortcutProblem problem;
-
-  /// The refused combination, as shown to the user.
-  final String keys;
-
-  @override
-  String message(Translations t) => switch (problem) {
-    ShortcutProblem.unavailable => t.errors.shortcutUnavailable(
-      keys: keys,
-      name: p.basenameWithoutExtension(path),
-      error: error,
-    ),
-    ShortcutProblem.save => t.errors.shortcutSaveFailed(path: path, error: error),
-  };
-}
-
-/// User intent collected while rendering a pad, applied by [_HomePageState._apply].
-sealed class PadAction {
-  const PadAction();
-}
-
-/// Play the file at [path].
-final class PlayAction extends PadAction {
-  /// Creates the action playing [path].
-  const PlayAction(this.path);
-
-  /// Audio file to play.
-  final String path;
-}
-
-/// Stop playback.
-final class StopAction extends PadAction {
-  /// Creates the action stopping playback.
-  const StopAction();
-}
-
-/// Ask for confirmation, then delete the file at [path].
-final class AskDeleteAction extends PadAction {
-  /// Creates the action asking to delete [path].
-  const AskDeleteAction(this.path);
-
-  /// Audio file to delete.
-  final String path;
-}
-
-/// Ask for a new name, then rename the sound at [path] and its covers.
-final class AskRenameAction extends PadAction {
-  /// Creates the action asking to rename [path].
-  const AskRenameAction(this.path);
-
-  /// Audio file to rename.
-  final String path;
-}
-
-/// Ask for an image, by web address or file, and make it the cover of the sound at [path].
-final class AskCoverAction extends PadAction {
-  /// Creates the action asking for a cover for [path].
-  const AskCoverAction(this.path);
-
-  /// Audio file whose cover changes.
-  final String path;
-}
-
-/// Ask for a key combination, then bind it to the sound at [path] system-wide.
-final class AskShortcutAction extends PadAction {
-  /// Creates the action asking for a shortcut for [path].
-  const AskShortcutAction(this.path);
-
-  /// Audio file the shortcut plays.
-  final String path;
-}
-
 /// The main window: sidebar, search row, pad grid and the bottom bars.
-class HomePage extends StatefulWidget {
+class HomeScreen extends StatefulWidget {
   /// Creates the page for the library chosen in [settings], following it when it changes.
-  const HomePage({super.key, required this.audio, required this.settings, this.hotkeys = const NoHotkeys()});
+  const HomeScreen({super.key, required this.audio, required this.settings, this.hotkeys = const NoHotkeys()});
 
   /// Registers the sounds' keyboard shortcuts with the system.
   final HotkeyRegistrar hotkeys;
@@ -275,13 +69,13 @@ class HomePage extends StatefulWidget {
   final AudioEngine audio;
 
   /// Language, theme and library folder, edited on the settings page.
-  final SettingsController settings;
+  final SettingsViewModel settings;
 
   @override
-  State<HomePage> createState() => _HomePageState();
+  State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomePageState extends State<HomePage> {
+class _HomeScreenState extends State<HomeScreen> {
   AudioEngine get _audio => widget.audio;
   final TextEditingController _search = TextEditingController();
   final FocusNode _searchFocus = FocusNode(debugLabel: 'search');
@@ -304,7 +98,7 @@ class _HomePageState extends State<HomePage> {
   int _selected = 0;
   StatusError? _statusError;
 
-  /// The library shown, which follows [SettingsController.library].
+  /// The library shown, which follows [SettingsViewModel.library].
   late Directory _library = widget.settings.library;
 
   /// The sounds' keyboard shortcuts, kept in step with the library's shortcuts file.
@@ -711,7 +505,7 @@ class _HomePageState extends State<HomePage> {
 
   /// Shows the settings page over the main window until the user leaves it.
   Future<void> _openSettings() =>
-      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SettingsPage(settings: widget.settings)));
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SettingsScreen(settings: widget.settings)));
 
   @override
   Widget build(BuildContext context) {

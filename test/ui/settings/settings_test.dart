@@ -8,14 +8,15 @@ import 'package:path/path.dart' as p;
 import 'package:soundpad/data/repositories/library/relocate.dart';
 import 'package:soundpad/data/repositories/playback/audio_engine.dart';
 import 'package:soundpad/data/services/preferences.dart';
-import 'package:soundpad/src/i18n.dart';
-import 'package:soundpad/src/settings.dart';
-import 'package:soundpad/src/theme.dart';
+import 'package:soundpad/ui/core/localization/i18n.dart';
+import 'package:soundpad/ui/core/themes/theme.dart';
+import 'package:soundpad/ui/settings/view_model/settings_view_model.dart';
+import 'package:soundpad/ui/settings/widgets/settings_screen.dart';
 
 void main() {
-  group('SettingsController', () {
+  group('SettingsViewModel', () {
     test('starts from the system language and theme without saved preferences', () {
-      final settings = SettingsController.load(
+      final settings = SettingsViewModel.load(
         Preferences.none(),
         const [Locale('pt', 'BR')],
         AudioEngine.disabled(),
@@ -26,7 +27,7 @@ void main() {
     });
 
     test('notifies only on real changes', () {
-      final settings = SettingsController(
+      final settings = SettingsViewModel(
         preferences: Preferences.none(),
         locale: const Locale('en', 'US'),
         themeMode: ThemeMode.system,
@@ -50,7 +51,7 @@ void main() {
     test('monitoring is on by default and switches on the engine', () {
       expect(Preferences.none().monitoring, isTrue);
       final audio = AudioEngine.disabled();
-      final settings = SettingsController(
+      final settings = SettingsViewModel(
         preferences: Preferences.none(),
         locale: const Locale('en', 'US'),
         themeMode: ThemeMode.system,
@@ -73,7 +74,7 @@ void main() {
       addTearDown(() => root.delete(recursive: true));
       final home = Directory(p.join(root.path, 'Soundpad'));
       await File(p.join(home.path, 'memes', 'horn.mp3')).create(recursive: true);
-      final settings = SettingsController(
+      final settings = SettingsViewModel(
         preferences: Preferences.none(),
         locale: const Locale('en', 'US'),
         themeMode: ThemeMode.system,
@@ -109,7 +110,7 @@ void main() {
 
   testWidgets('the page edits the theme and language and closes on Esc', (tester) async {
     await tester.binding.setSurfaceSize(const Size(960, 640));
-    final settings = SettingsController(
+    final settings = SettingsViewModel(
       preferences: Preferences.none(),
       locale: const Locale('en', 'US'),
       themeMode: ThemeMode.system,
@@ -131,7 +132,8 @@ void main() {
           home: Builder(
             builder: (context) => TextButton(
               onPressed: () =>
-                  Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SettingsPage(settings: settings))),
+                  Navigator.of(context)
+                      .push(MaterialPageRoute<void>(builder: (_) => SettingsScreen(settings: settings))),
               child: const Text('open'),
             ),
           ),
@@ -148,7 +150,7 @@ void main() {
     await tester.tap(find.text('Dark'));
     await tester.pumpAndSettle();
     expect(settings.themeMode, ThemeMode.dark);
-    expect(Theme.of(tester.element(find.byType(SettingsPage))).brightness, Brightness.dark);
+    expect(Theme.of(tester.element(find.byType(SettingsScreen))).brightness, Brightness.dark);
 
     // The open page follows the language change at once.
     await tester.scrollUntilVisible(find.text('English (US)'), 200, scrollable: find.byType(Scrollable).first);
@@ -165,7 +167,7 @@ void main() {
 
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
-    expect(find.byType(SettingsPage), findsNothing);
+    expect(find.byType(SettingsScreen), findsNothing);
     expect(find.text('open'), findsOneWidget);
   });
 
@@ -184,8 +186,8 @@ void main() {
         supportedLocales: supportedLocales,
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         theme: buildTheme(Brightness.dark),
-        home: SettingsPage(
-          settings: SettingsController(
+        home: SettingsScreen(
+          settings: SettingsViewModel(
             preferences: Preferences.none(),
             locale: const Locale('en', 'US'),
             themeMode: ThemeMode.dark,
@@ -224,8 +226,8 @@ void main() {
         supportedLocales: supportedLocales,
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         theme: buildTheme(Brightness.light),
-        home: SettingsPage(
-          settings: SettingsController(
+        home: SettingsScreen(
+          settings: SettingsViewModel(
             preferences: Preferences.none(),
             locale: const Locale('en', 'US'),
             themeMode: ThemeMode.light,
@@ -252,7 +254,7 @@ void main() {
     addTearDown(() => root.delete(recursive: true));
     final home = Directory(p.join(root.path, 'Soundpad'));
     await tester.runAsync(() => File(p.join(home.path, 'bell.mp3')).create(recursive: true));
-    final settings = SettingsController(
+    final settings = SettingsViewModel(
       preferences: Preferences.none(),
       locale: const Locale('en', 'US'),
       themeMode: ThemeMode.dark,
@@ -267,7 +269,7 @@ void main() {
         supportedLocales: supportedLocales,
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         theme: buildTheme(Brightness.dark),
-        home: SettingsPage(settings: settings, pickFolder: pickFolder),
+        home: SettingsScreen(settings: settings, pickFolder: pickFolder),
       ),
     );
 
