@@ -10,9 +10,13 @@ class FakeRegistrar implements HotkeyRegistrar {
   final Map<String, (Shortcut, VoidCallback)> registered = {};
   final Set<Shortcut> taken = {};
 
+  /// Shortcuts whose registration fails with an unexpected error, as a native failure would.
+  final Set<Shortcut> broken = {};
+
   @override
   Future<void> register(String id, Shortcut shortcut, VoidCallback onPressed) async {
     if (taken.contains(shortcut)) throw const HotkeyUnavailableException('in use');
+    if (broken.contains(shortcut)) throw StateError('native failure');
     registered[id] = (shortcut, onPressed);
   }
 
@@ -150,6 +154,19 @@ void main() {
       await bindings.reload();
       expect(bindings.bindings, isEmpty);
       expect(bindings.failures, isEmpty);
+    });
+
+    test('an unexpected registration error fails one shortcut and later passes still run', () async {
+      registrar.broken.add(const Shortcut('F1'));
+      await bindings.bind(sound('memes/a.mp3'), const Shortcut('F1'));
+      await bindings.bind(sound('memes/b.mp3'), const Shortcut('F2'));
+      expect(bindings.failures.keys, ['memes/a.mp3']);
+      expect(registrar.registered.values.map((r) => r.$1), [const Shortcut('F2')]);
+
+      registrar.broken.clear();
+      await bindings.bind(sound('memes/c.mp3'), const Shortcut('F3'));
+      expect(bindings.failures, isEmpty);
+      expect(registrar.registered, hasLength(3));
     });
 
     test('pausing turns every shortcut off until resumed', () async {

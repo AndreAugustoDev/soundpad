@@ -517,7 +517,14 @@ class HotkeyBindings extends ChangeNotifier {
   }
 
   /// Registers the current bindings from scratch, recording which ones the system refused.
-  Future<void> _registerAll() => _queue = _queue.then((_) async {
+  ///
+  /// Never completes with an error: a failed pass is logged, so the passes queued after it still run.
+  Future<void> _registerAll() =>
+      _queue = _queue.then((_) => _registerAllNow()).catchError((Object err, StackTrace stack) {
+        _log.severe('Failed to register the shortcuts', err, stack);
+      });
+
+  Future<void> _registerAllNow() async {
     final failures = <String, String>{};
     try {
       await _registrar.unregisterAll();
@@ -531,6 +538,10 @@ class HotkeyBindings extends ChangeNotifier {
         } on HotkeyUnavailableException catch (err) {
           _log.warning('Shortcut ${shortcut.text} for $path is unavailable: ${err.detail}');
           failures[path] = err.detail;
+        } on Object catch (err, stack) {
+          // Anything else from the native side only costs this shortcut, shown as refused.
+          _log.severe('Failed to register shortcut ${shortcut.text} for $path', err, stack);
+          failures[path] = '$err';
         }
       }
     }
@@ -538,7 +549,7 @@ class HotkeyBindings extends ChangeNotifier {
       _failures = failures;
       notifyListeners();
     }
-  });
+  }
 
   @override
   void dispose() {
