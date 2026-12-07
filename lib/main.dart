@@ -1,4 +1,4 @@
-/// Application bootstrap: logging, the audio output, saved preferences, the sounds folder and global shortcuts.
+/// Application bootstrap: logging, then the dependencies (config/dependencies.dart) and fonts at once, then the app.
 library;
 
 import 'dart:developer' as developer;
@@ -8,10 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'data/repositories/playback/audio_engine.dart';
-import 'data/services/folders.dart';
-import 'data/services/hotkeys/system_hotkeys.dart';
-import 'data/services/preferences.dart';
+import 'config/dependencies.dart';
 import 'ui/app.dart';
 import 'ui/core/themes/theme.dart';
 import 'utils/logging.dart';
@@ -22,15 +19,8 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await _startLogging();
 
-  final preferences = await Preferences.load();
-  // Independent of each other: the folder and the shortcuts start while the audio output waits for its devices.
-  final (audio, soundsDir, hotkeys, _) = await (
-    AudioEngine.start(outputDevice: preferences.outputDevice, monitoring: preferences.monitoring),
-    defaultSoundsDir(),
-    SystemHotkeys.start(),
-    _loadFonts(),
-  ).wait;
-
+  final (dependencies, _) = await (loadDependencies(), _loadFonts()).wait;
+  final (:preferences, :audio, :soundsDir, :hotkeys) = dependencies;
   runApp(SoundpadApp(preferences: preferences, soundsDir: soundsDir, audio: audio, hotkeys: hotkeys));
 }
 
