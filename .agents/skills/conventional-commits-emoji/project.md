@@ -60,6 +60,8 @@ SKILL.md's [Choosing the type](SKILL.md#choosing-the-type) applies. Cases specif
 | `AGENTS.md` only | `📝 docs(agents)` |
 | Commit skill or `project.md` | `🔧 chore(agents)` |
 | Tests only | `✅ test(<scope>)` |
+| Release: changelog section and pubspec `version` | `🔖 chore(release): <version>` |
+| `.github/workflows/` | `👷 ci` |
 
 `💄` never goes with `style` here: `style` is only for formatting with no change in behavior.
 
@@ -69,13 +71,17 @@ SKILL.md's [Choosing the type](SKILL.md#choosing-the-type) applies. Cases specif
 | --- | --- |
 | Any `.dart` file, `pubspec.yaml`, `pubspec.lock`, `analysis_options.yaml`, `slang.yaml`, `locales/*.i18n.json` | `dart format --output=none --set-exit-if-changed .`, `flutter analyze` with **no** issues, and `flutter test` (`AGENTS.md` §6) |
 | `lib/src/app.dart`, `pad.dart`, `panels.dart`, `theme.dart`, `ui.dart`, a runner, or anything visible | Also run the app (`flutter run -d windows`, `linux` or `macos`, from the repository root) and look at the change in **both light and dark themes** |
-| Only `*.md`, `.agents/`, `.gitignore`, `.gitattributes` | No Flutter checks. For git files, confirm with `git check-ignore -v <path>` / `git check-attr -a <path>` |
+| Only `*.md`, `.agents/`, `.gitignore`, `.gitattributes` | No Flutter checks, except `flutter test test/changelog_test.dart` when `CHANGELOG.md` changes. For git files, confirm with `git check-ignore -v <path>` / `git check-attr -a <path>` |
 
 - Before committing a Dart change, also walk the rest of the `AGENTS.md` §6 checklist (no unchecked `!`, no silently ignored errors, mutations through `PadAction`s, English doc comments on new public members) and mention any item you could not verify in the summary to the user.
 
 ## Keep AGENTS.md in step
 
 `AGENTS.md` documents APIs, module responsibilities, constants, shortcuts and rebuild rules. When a code change makes any of it wrong (a renamed method, a new shortcut, a new `PadAction`, a dependency bump), update `AGENTS.md` **in the same commit** as the code. A separate `📝 docs(agents)` commit is only for documentation that changes on its own.
+
+## Keep CHANGELOG.md in step
+
+A commit that users notice (`feat`, `fix`, or a breaking `!`) adds its line under `## [Unreleased]` in `CHANGELOG.md` **in the same commit**, in the Keep a Changelog section of its kind (Added, Changed, Deprecated, Removed, Fixed, Security), worded for users rather than copied from the header. Other types leave the changelog alone. A release is its own commit, `🔖 chore(release): <version>`, which moves Unreleased into the new version's section and sets `version` in `pubspec.yaml` (see `CONTRIBUTING.md`, Releasing).
 
 ## Splitting
 
@@ -107,4 +113,5 @@ Split along the scopes above. In this repository that usually means separate com
 👽️ fix(app): import material_ui instead of flutter/material
 🙈 chore(git): ignore local sound library
 📝 docs(agents): document Flutter 3.50 and media_kit 1.2 API notes
+🔖 chore(release): 0.2.0
 ```
