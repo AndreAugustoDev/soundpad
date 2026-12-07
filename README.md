@@ -17,7 +17,7 @@ A simple soundboard for your desktop (Windows, Linux and macOS). Put your audio 
 
 ## Getting started
 
-Soundpad has no ready-made download yet, so it has to be built from source. See [Building and contributing](CONTRIBUTING.md).
+No downloads are published yet, so Soundpad has to be built from source; see [Building and contributing](CONTRIBUTING.md). On Windows, the build can be packed as an installer (`soundpad-<version>-windows-x64-setup.exe`) or a portable zip (`soundpad-<version>-windows-x64-portable.zip`, extract it anywhere and run `soundpad.exe`).
 
 The first time it opens, Soundpad creates an empty `Soundpad` folder inside your **Music** folder (on Linux, the music folder set in `~/.config/user-dirs.dirs`, or `$XDG_MUSIC_DIR`). Open it from **Settings → Open folder** and fill it like this:
 

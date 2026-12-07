@@ -26,6 +26,7 @@ Optionally, install [Task](https://taskfile.dev/installation/) (`winget install 
 | `task dev` | Runs the app in debug mode with hot reload on this system (`task dev TARGET=linux` to pick one) |
 | `task check` | Formatting check, `flutter analyze` and `flutter test` |
 | `task release` | Optimized, obfuscated release build for this system (`task release TARGET=linux` to pick one). The debug symbols go to `build/symbols`, outside the bundle; keep them for each shipped version to decode crash stack traces with `flutter symbolize` |
+| `task package` | Windows only: `task release`, then a setup installer and a portable zip in `build/dist` (`task package:installer` and `task package:zip` repack the last release). The installer needs [Inno Setup](https://jrsoftware.org/isinfo.php) 6.3 or newer, with `iscc` on the `PATH` (`winget install JRSoftware.InnoSetup`, then add its folder) |
 | `task icons` | Renders `assets/icon/soundpad.svg` to the icon PNGs, then makes the Windows and macOS icons with [icons_launcher](https://pub.dev/packages/icons_launcher); needs [Inkscape](https://inkscape.org). To change only the PNGs, run `dart run icons_launcher:create` |
 | `task clean` | `flutter clean`, then `flutter pub get` |
 
@@ -39,7 +40,14 @@ flutter run -d windows         # or -d linux, -d macos
 flutter build windows          # release build
 ```
 
-The release build goes to `build/windows/x64/runner/Release/` (`build/linux/x64/release/bundle/` on Linux, `build/macos/Build/Products/Release/` on macOS); ship the whole folder. The app keeps its library in a `Soundpad` folder inside the XDG music directory on every system (`$XDG_MUSIC_DIR`, then `user-dirs.dirs`, then `~/Music`) and creates it if it is missing, wherever it is started from.
+The release build goes to `build/windows/x64/runner/Release/` (`build/linux/x64/release/bundle/` on Linux, `build/macos/Build/Products/Release/` on macOS); ship the whole folder.
+
+## Packaging for Windows
+
+`task package` makes the two downloads of a Windows release in `build/dist`, named after the `version` in `pubspec.yaml`:
+
+- `soundpad-<version>-windows-x64-setup.exe`: an installer made by Inno Setup from [`windows/installer/soundpad.iss`](windows/installer/soundpad.iss), in English or Portuguese. It installs for the current user without administrator rights (or for all users, if chosen), adds a Start menu entry and optionally a desktop one, and registers an uninstaller. Keep its `AppId`: upgrades and the uninstaller find the app by it.
+- `soundpad-<version>-windows-x64-portable.zip`: a `Soundpad` folder to extract anywhere and run `soundpad.exe` from. Settings still go to the user profile (`%APPDATA%`), and the library to the Music folder, as with the installer. The app keeps its library in a `Soundpad` folder inside the XDG music directory on every system (`$XDG_MUSIC_DIR`, then `user-dirs.dirs`, then `~/Music`) and creates it if it is missing, wherever it is started from.
 
 ## Logs
 

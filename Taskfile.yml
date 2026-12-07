@@ -6,6 +6,12 @@ version: '3'
 vars:
   # Flutter's name for this system: Go calls macOS "darwin".
   HOST_TARGET: '{{if eq OS "darwin"}}macos{{else}}{{OS}}{{end}}'
+  PUBSPEC:
+    sh: cat pubspec.yaml
+  # The version without its build number (1.2.0+3 → 1.2.0), as Windows' file version wants it.
+  VERSION: '{{(.PUBSPEC | fromYaml).version | toString | splitList "+" | first}}'
+  WINDOWS_RELEASE: build/windows/x64/runner/Release
+  DIST: build/dist
 
 tasks:
   default:
@@ -39,6 +45,36 @@ tasks:
       # although it runs the AOT code in app.so.
       - rm -f build/flutter_assets/kernel_blob.bin
       - flutter build {{.TARGET}} --release --obfuscate --split-debug-info=build/symbols --tree-shake-icons
+
+  package:
+    desc: Windows release as a setup installer and a portable zip in build/dist (needs Inno Setup's iscc on the PATH)
+    platforms: [windows]
+    cmds:
+      - task: release
+        vars: { TARGET: windows }
+      - task: package:zip
+      - task: package:installer
+
+  package:zip:
+    desc: Pack the last Windows release into a portable zip in build/dist, with a Soundpad folder inside
+    platforms: [windows]
+    vars:
+      STAGE: '{{.DIST}}/Soundpad'
+      ZIP: '{{.DIST}}/soundpad-{{.VERSION}}-windows-x64-portable.zip'
+    cmds:
+      - rm -rf {{.STAGE}} {{.ZIP}}
+      - mkdir -p {{.STAGE}}
+      - cp -r {{.WINDOWS_RELEASE}}/. {{.STAGE}}
+      - cp LICENSE-MIT LICENSE-APACHE {{.STAGE}}
+      # Windows' own bsdtar writes zip archives; Task's built-in tar does not.
+      - '"$SYSTEMROOT/System32/tar.exe" -a -c -f {{.ZIP}} -C {{.DIST}} Soundpad'
+      - rm -rf {{.STAGE}}
+
+  package:installer:
+    desc: Make the Windows setup installer from the last Windows release in build/dist (needs Inno Setup's iscc)
+    platforms: [windows]
+    cmds:
+      - iscc /Q /DAppVersion={{.VERSION}} "/DSourceDir={{.ROOT_DIR}}/{{.WINDOWS_RELEASE}}" "/DOutputDir={{.ROOT_DIR}}/{{.DIST}}" windows/installer/soundpad.iss
 
   icons:
     desc: Render assets/icon/soundpad.svg, then make the Windows and macOS icons with icons_launcher (needs Inkscape)

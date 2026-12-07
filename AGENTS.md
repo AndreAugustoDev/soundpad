@@ -85,7 +85,7 @@ lib/
     ├── theme.dart       # Palette (dark/light), radii, semibold(), buildTheme()
     └── ui.dart          # Layout math, formatting, padColors, drawn icons (wave, play, stop)
 test/              # Unit tests per module and a widget smoke test of the whole app
-windows/ linux/ macos/  # Platform runners (window title and size live here)
+windows/ linux/ macos/  # Platform runners (window title and size live here); windows/installer/ holds the Inno Setup script
 ```
 
 ### Architectural Principles
@@ -163,7 +163,7 @@ windows/ linux/ macos/  # Platform runners (window title and size live here)
 
 - **Windows** builds need Visual Studio 2022 or newer with the "Desktop development with C++" workload. **Linux** builds need GTK 3, X11 and XInput development files (`libgtk-3-dev libx11-dev libxi-dev`). **macOS** builds need Xcode.
 - The first build compiles SoLoud and its decoders through `flutter_soloud`'s build hook, which takes a few minutes; later builds reuse them. The app needs no audio library installed on the system.
-- `Taskfile.yml` holds command shortcuts ([Task](https://taskfile.dev)): `task dev [TARGET=..]` (`flutter run` with hot reload), `task check` (format, analyze, test), `task release [TARGET=windows|linux|macos]` (optimized, obfuscated release with its symbols in `build/symbols`), `task icons` (renders `assets/icon/soundpad.svg` and runs `icons_launcher`; needs Inkscape) and `task clean`. Keep it in sync when these commands change. Task runs commands through its built-in `sh` interpreter on every system, so write them in POSIX shell syntax.
+- `Taskfile.yml` holds command shortcuts ([Task](https://taskfile.dev)): `task dev [TARGET=..]` (`flutter run` with hot reload), `task check` (format, analyze, test), `task release [TARGET=windows|linux|macos]` (optimized, obfuscated release with its symbols in `build/symbols`), `task package` (Windows only: the release, then `windows/installer/soundpad.iss` through Inno Setup's `iscc` and a portable zip through Windows' `tar.exe`, both in `build/dist` and named after the pubspec `version`; `package:installer` / `package:zip` repack the last release), `task icons` (renders `assets/icon/soundpad.svg` and runs `icons_launcher`; needs Inkscape) and `task clean`. Keep it in sync when these commands change. Task runs commands through its built-in `sh` interpreter on every system, so write them in POSIX shell syntax.
 - `lib/l10n/` is generated from `locales/` by `flutter pub get` (`generate: true`) and is not committed. Run `flutter gen-l10n` after editing an ARB file if the IDE does not.
 - `sounds/` holds local, third-party audio. Do not add new media to version control without the maintainer's approval.
 
