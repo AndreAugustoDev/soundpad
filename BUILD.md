@@ -57,6 +57,8 @@ The [Release workflow](.github/workflows/release.yml) runs `task check`, then `t
 - **By hand**, from **Actions › Release › Run workflow** on any branch: the packages and each system's `build/symbols` come out as artifacts of the run.
 - **On a version tag**, e.g. `git tag v0.2.0 && git push origin v0.2.0`: the same, plus a **draft** GitHub release with the packages and the version's section of [`CHANGELOG.md`](CHANGELOG.md) as notes (`task notes` prints it), to review and publish on GitHub. The tag has to match the `version` in `pubspec.yaml` and the changelog has to have that version, or the run fails before building. The steps are in [Releasing](CONTRIBUTING.md#releasing).
 
+On macOS the run also checks with `lipo` that every binary in `soundpad.app` holds both `x86_64` and `arm64`, so the one zip serves Intel and Apple silicon Macs.
+
 Keep the symbols artifacts of every published version: they expire with the run (90 days by default).
 
 ### Windows
@@ -76,6 +78,6 @@ The app links the system's libmpv and GTK 3, so the machine that runs it needs t
 
 ### macOS
 
-On macOS, `task package` makes `soundpad-<version>-macos.zip`, and `task package:macos` makes it from the last release. It holds `soundpad.app`, with libmpv inside, zipped by `ditto` so that the bundle keeps its symlinks and attributes.
+On macOS, `task package` makes `soundpad-<version>-macos.zip`, and `task package:macos` makes it from the last release. It holds `soundpad.app`, a universal app for Intel and Apple silicon Macs (macOS 12 or newer) with libmpv inside, zipped by `ditto` so that the bundle keeps its symlinks and attributes.
 
 This app is neither signed with a Developer ID nor notarized, so Gatekeeper blocks it on other Macs until the user allows it in **System Settings › Privacy & Security**. To ship it without that warning, sign it in Xcode with a Developer ID certificate (keeping both `.entitlements` files), notarize it with `xcrun notarytool` and staple the ticket with `xcrun stapler`.

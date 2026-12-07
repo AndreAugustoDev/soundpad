@@ -93,6 +93,25 @@ jobs:
 
       - run: task package
 
+      # Release builds are universal, but code built by a package's build hook (cnativeapi) or downloaded by one
+      # (libmpv) could miss an architecture: the app would then fail on one kind of Mac only.
+      - name: Check every Mac binary has both architectures
+        if: matrix.system == 'macos'
+        run: |
+          app=build/macos/Build/Products/Release/soundpad.app
+          status=0
+          while IFS= read -r -d '' file; do
+            archs=$(lipo -archs "$file" 2>/dev/null) || continue
+            echo "$archs  ${file#"$app"/}"
+            for arch in x86_64 arm64; do
+              case " $archs " in
+                *" $arch "*) ;;
+                *) echo "::error file=${file#"$app"/}::missing $arch"; status=1 ;;
+              esac
+            done
+          done < <(find "$app" -type f -print0)
+          exit $status
+
       - uses: actions/upload-artifact@v7
         with:
           name: soundpad-${{ matrix.system }}
