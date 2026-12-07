@@ -110,7 +110,8 @@ void main() {
     await tester.tap(find.text('English (US)'));
     await tester.pumpAndSettle();
     expect(find.byType(CountryFlag), findsNWidgets(3));
-    await tester.tap(find.text('Português (Brasil)').last);
+    // Tap the menu item itself: its text alone does not receive the tap.
+    await tester.tap(find.widgetWithText(CheckedPopupMenuItem<Locale>, 'Português (Brasil)'));
     await tester.pumpAndSettle();
     expect(settings.locale, const Locale('pt', 'BR'));
     await tester.scrollUntilVisible(find.text('Configurações'), -200, scrollable: find.byType(Scrollable).first);
@@ -195,7 +196,7 @@ void main() {
     await tester.pumpAndSettle();
     // The open menu lists the default again, checked, above the (here empty) device list.
     expect(find.text('System default'), findsNWidgets(2));
-    await tester.tap(find.text('System default').last);
+    await tester.tap(find.widgetWithText(CheckedPopupMenuItem<({String? name})>, 'System default'));
     await tester.pumpAndSettle();
     expect(find.text('Could not switch the audio output: no audio output'), findsOneWidget);
   });
