@@ -1,8 +1,8 @@
 /// Custom-painted widgets: the square sound pad, its marquee title and the sidebar category row.
 library;
 
-import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
@@ -100,11 +100,13 @@ class _SoundPadState extends State<SoundPad> {
     final placeholder = ColoredBox(color: colors.fill);
 
     final background = hasCover
-        ? Image.file(
-            key: ValueKey((sound.imagePath, widget.coverRevision)),
-            File(sound.imagePath!),
+        ? Image(
+            image: CoverImage(
+              sound.imagePath!,
+              (widget.side * MediaQuery.devicePixelRatioOf(context)).round(),
+              revision: widget.coverRevision,
+            ),
             fit: BoxFit.cover,
-            cacheWidth: (widget.side * MediaQuery.devicePixelRatioOf(context)).round(),
             gaplessPlayback: true,
             errorBuilder: (_, _, _) => placeholder,
           )
@@ -230,6 +232,62 @@ class _SoundPadState extends State<SoundPad> {
       ),
     );
   }
+}
+
+/// The cover image at [path], decoded just large enough to fill a square pad of [side] physical pixels with
+/// [BoxFit.cover], whatever its aspect ratio: its shorter side becomes [side] ([coverDecodeSize]). [revision]
+/// changes when the app rewrites the file, so the new picture is decoded again.
+@immutable
+class CoverImage extends ImageProvider<CoverImage> {
+  /// Creates the provider of the image at [path] for a pad of [side] physical pixels.
+  const CoverImage(this.path, this.side, {this.revision = 0});
+
+  /// Path of the image file.
+  final String path;
+
+  /// Side of the pad, in physical pixels.
+  final int side;
+
+  /// Bumped when the file was replaced under the same name.
+  final int revision;
+
+  @override
+  Future<CoverImage> obtainKey(ImageConfiguration configuration) => SynchronousFuture(this);
+
+  @override
+  ImageStreamCompleter loadImage(CoverImage key, ImageDecoderCallback decode) => MultiFrameImageStreamCompleter(
+    codec: _decode(key, decode),
+    scale: 1,
+    debugLabel: key.path,
+    informationCollector: () => [ErrorDescription('Path: ${key.path}')],
+  );
+
+  static Future<ui.Codec> _decode(CoverImage key, ImageDecoderCallback decode) async {
+    final buffer = await ui.ImmutableBuffer.fromFilePath(key.path);
+    if (buffer.length == 0) {
+      // As FileImage does: an empty file may still be being written, so it must not stay cached.
+      buffer.dispose();
+      PaintingBinding.instance.imageCache.evict(key);
+      throw StateError('${key.path} is empty and cannot be loaded as an image.');
+    }
+    return decode(
+      buffer,
+      getTargetSize: (width, height) {
+        final target = coverDecodeSize(width, height, key.side);
+        return ui.TargetImageSize(width: target.width, height: target.height);
+      },
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is CoverImage && other.path == path && other.side == side && other.revision == revision;
+
+  @override
+  int get hashCode => Object.hash(path, side, revision);
+
+  @override
+  String toString() => 'CoverImage($path, $side px, revision $revision)';
 }
 
 /// The keys of a pad's shortcut, in a small rounded label; struck through in the danger color when the system
@@ -371,7 +429,13 @@ class _MarqueeState extends State<Marquee> with SingleTickerProviderStateMixin {
   @override
   void didUpdateWidget(Marquee oldWidget) {
     super.didUpdateWidget(oldWidget);
-    _sync();
+    // The pad rebuilds the title on every frame of its hover fade: measure only when the result can change.
+    if (oldWidget.text != widget.text ||
+        oldWidget.style != widget.style ||
+        oldWidget.width != widget.width ||
+        oldWidget.active != widget.active) {
+      _sync();
+    }
   }
 
   /// Measures the text and starts or stops scrolling.

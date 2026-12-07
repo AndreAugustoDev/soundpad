@@ -186,7 +186,8 @@ class SearchBox extends StatelessWidget {
   }
 }
 
-/// Mute toggle, volume slider and volume percentage.
+/// Mute toggle, volume slider and volume percentage. Listens to [AudioEngine.levels] itself, so dragging the
+/// slider rebuilds these controls and nothing else.
 class VolumeControls extends StatelessWidget {
   /// Creates the controls of [audio].
   const VolumeControls({super.key, required this.audio});
@@ -195,11 +196,13 @@ class VolumeControls extends StatelessWidget {
   final AudioEngine audio;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      ValueListenableBuilder(valueListenable: audio.levels, builder: (context, levels, _) => _build(context, levels));
+
+  Widget _build(BuildContext context, VolumeLevels levels) {
     final palette = Palette.of(context);
     final l10n = AppLocalizations.of(context);
-    final muted = audio.isMuted;
-    final volume = audio.volume;
+    final (:volume, :muted) = levels;
 
     return Row(
       mainAxisSize: MainAxisSize.min,

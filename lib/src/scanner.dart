@@ -2,9 +2,9 @@
 ///
 /// Each subdirectory of the library is a category, and audio files placed directly in the library form the root
 /// category. A sound's cover is an image with the same stem in the [coversDirName] folder next to it:
-/// `memes/airhorn.mp3` pairs with `memes/covers/airhorn.png`, and `airhorn.mp3` with `covers/airhorn.png`. All reads are asynchronous so a scan never
-/// blocks the UI isolate, and each directory is listed exactly once per pass: covers are paired through an
-/// in-memory map keyed by lowercase stem.
+/// `memes/airhorn.mp3` pairs with `memes/covers/airhorn.png`, and `airhorn.mp3` with `covers/airhorn.png`.
+/// All reads are asynchronous so a scan never blocks the UI isolate, and each directory is listed exactly once per
+/// pass: covers are paired through an in-memory map keyed by lowercase stem.
 library;
 
 import 'dart:io';
@@ -34,8 +34,8 @@ String _lowercaseExtension(String path) {
   return ext.isEmpty ? '' : ext.substring(1).toLowerCase();
 }
 
-/// Lists a category directory and its [coversDirName] folder, and returns the playable audio files, sorted by
-/// name, with their covers.
+/// Lists a category directory and its [coversDirName] folder, and returns the playable audio files, in
+/// [compareNames] order, with their covers.
 ///
 /// Images are indexed by lowercase stem, so `SOUND.mp3` pairs with `covers/sound.PNG`. A category that cannot
 /// be read yields an empty list and a logged warning; an unreadable covers folder only loses the covers.
@@ -84,11 +84,12 @@ Future<List<SoundItem>> _pairCovers(List<String> audioPaths, Directory? coversDi
         path: path,
         imagePath: imagesByStem[p.basenameWithoutExtension(path).toLowerCase()],
       ),
-  ]..sort((a, b) => a.name.compareTo(b.name));
+  ]..sort((a, b) => compareNames(a.name, b.name));
 }
 
 /// Scans [base] and returns its categories: first the audio files placed directly in [base], as the root category
-/// ([CategoryTab.isRoot], only when there are any), then one [CategoryTab] per subdirectory, sorted by name.
+/// ([CategoryTab.isRoot], only when there are any), then one [CategoryTab] per subdirectory, in [compareNames]
+/// order.
 ///
 /// [base]'s own [coversDirName] folder holds the covers of the root sounds, so it is not a category.
 ///
@@ -115,9 +116,17 @@ Future<List<CategoryTab>?> scanLibrary(Directory base) async {
     return null;
   }
 
-  dirs.sort((a, b) => p.basename(a.path).compareTo(p.basename(b.path)));
+  dirs.sort((a, b) => compareNames(p.basename(a.path), p.basename(b.path)));
+  // The folders are listed at the same time: each pass waits for the slowest one rather than for all of them in
+  // turn.
+  final scanned = await Future.wait([
+    if (rootAudio.isNotEmpty) _pairCovers(rootAudio, rootCovers),
+    for (final dir in dirs) scanSoundsInDir(dir),
+  ]);
+  final categorySounds = rootAudio.isEmpty ? scanned : scanned.skip(1);
   return [
-    if (rootAudio.isNotEmpty) CategoryTab(name: rootCategoryName, sounds: await _pairCovers(rootAudio, rootCovers)),
-    for (final dir in dirs) CategoryTab(name: p.basename(dir.path), sounds: await scanSoundsInDir(dir)),
+    if (rootAudio.isNotEmpty) CategoryTab(name: rootCategoryName, sounds: scanned.first),
+    for (final (index, sounds) in categorySounds.indexed)
+      CategoryTab(name: p.basename(dirs[index].path), sounds: sounds),
   ];
 }

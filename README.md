@@ -8,7 +8,7 @@ A simple soundboard for your desktop (Windows, Linux and macOS). Put your audio 
 - **Pads can have pictures.** Right-click a pad, choose **Set image…**, and paste an image's web address or click the folder to pick a file. Or put an image with the sound's name in the category's `covers` folder, like `memes/airhorn.mp3` and `memes/covers/airhorn.png`. Pads without one get their own color.
 - **Sounds can have keyboard shortcuts.** Right-click a pad, choose **Set shortcut…** and press the keys. The shortcut works in every app, even while Soundpad is in the background.
 - **Changes show up on their own.** Add, rename or delete files while the app is open; the pads update in a moment.
-- **Find any sound fast** with search across every category.
+- **Find any sound fast** with search across every category, ignoring case and accents.
 - **See what's playing**, with the elapsed and total time.
 - **Volume and mute** controls. Unmuting brings back your previous volume.
 - **Pick the audio output**, including a virtual cable, to play sounds into calls and games as if they came from a microphone. You still hear them: while another output is chosen, Soundpad also plays them on your speakers or headphones (**Settings → Audio → Hear it here**), with no need for the system's “Listen to this device”.

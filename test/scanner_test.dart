@@ -83,6 +83,32 @@ void main() {
     expect(sameLibrary(first, (await scanLibrary(root))!), isFalse);
   });
 
+  test('names sort as people read them and fold for search', () {
+    final names = ['b', 'CAVALO', 'sound 10', 'a-cabeça', 'Água', 'sound 2', 'abacaxi', 'sound 02'];
+    expect(names..sort(compareNames), [
+      'a-cabeça',
+      'abacaxi',
+      'Água',
+      'b',
+      'CAVALO',
+      'sound 02',
+      'sound 2',
+      'sound 10',
+    ]);
+    expect(compareNames('a', 'A'), isNot(0));
+    expect(foldName('Ação É ÜBER'), 'acao e uber');
+  });
+
+  test('sorts categories and sounds in reading order', () async {
+    await touch('Zeta/b.mp3');
+    await touch('alpha/sound 10.mp3');
+    await touch('alpha/Sound 9.mp3');
+    await touch('Árvore/x.mp3');
+    final library = (await scanLibrary(root))!;
+    expect(library.map((c) => c.name), ['alpha', 'Árvore', 'Zeta']);
+    expect(library.first.sounds.map((s) => s.name), ['Sound 9', 'sound 10']);
+  });
+
   test('models compare by value', () {
     const a = SoundItem(name: 'x', path: '/x.mp3');
     const b = SoundItem(name: 'x', path: '/x.mp3');

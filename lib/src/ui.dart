@@ -47,6 +47,16 @@ double calculateComfortableSide(Iterable<String> titles, TextStyle style, TextSc
   return (columns: columns, side: side);
 }
 
+/// The size to decode a [width] × [height] image at so it covers a square of [side] pixels without being
+/// scaled up: its shorter side becomes [side], keeping the aspect ratio. An image already that small, or smaller,
+/// keeps its own size.
+({int width, int height}) coverDecodeSize(int width, int height, int side) {
+  final shorter = math.min(width, height);
+  if (shorter <= side || shorter <= 0) return (width: width, height: height);
+  final scale = side / shorter;
+  return (width: math.max(1, (width * scale).round()), height: math.max(1, (height * scale).round()));
+}
+
 /// Formats a duration as `m:ss`.
 String formatDuration(Duration duration) {
   final seconds = duration.inSeconds;

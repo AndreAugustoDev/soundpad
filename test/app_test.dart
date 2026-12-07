@@ -113,6 +113,40 @@ void main() {
     await unmount(tester);
   });
 
+  testWidgets('search ignores case and accents', (tester) async {
+    await touch(tester, ['memes/Cabeça.mp3', 'memes/airhorn.mp3']);
+    await pumpApp(tester);
+
+    await tester.enterText(find.byType(TextField), 'CABECA');
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(SoundPad), findsOneWidget);
+    expect(find.widgetWithText(SoundPad, 'Cabeça'), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets('stops reading the disk while the window is hidden', (tester) async {
+    await pumpApp(tester);
+    final binding = tester.binding;
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+
+    await touch(tester, ['bell.mp3']);
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 700)));
+    // No frames are drawn while hidden, so a sync that found the file would only have marked the page dirty.
+    expect(tester.element(find.byType(HomePage)).dirty, isFalse);
+
+    // Showing the window catches up at once.
+    // Real I/O, so it runs outside the fake clock.
+    await tester.runAsync(() async {
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    });
+    await tester.pump();
+    expect(find.byType(SoundPad), findsOneWidget);
+    await unmount(tester);
+  });
+
   testWidgets('explains an empty library', (tester) async {
     await pumpApp(tester);
     expect(find.text('No sounds yet'), findsOneWidget);

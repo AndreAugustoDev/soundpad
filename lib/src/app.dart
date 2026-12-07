@@ -284,6 +284,19 @@ class _HomePageState extends State<HomePage> {
   final FocusNode _searchFocus = FocusNode(debugLabel: 'search');
   Timer? _syncTimer;
   bool _syncing = false;
+
+  /// Set when a sync is asked for while one runs: that pass may have read the disk before the change it should
+  /// show, so another one follows.
+  bool _resync = false;
+
+  /// Pauses the disk polling while the window is hidden, as when minimized.
+  late final AppLifecycleListener _lifecycle;
+
+  /// The sounds shown for a library, selection and search, kept until one of them changes.
+  ({Object key, List<SoundItem> sounds})? _visible;
+
+  /// The comfortable pad side measured for a list of sounds and text scale, kept until either changes.
+  ({List<SoundItem> sounds, TextScaler scaler, double side})? _measured;
   List<CategoryTab> _categories = const [];
   int _selected = 0;
   StatusError? _statusError;
@@ -305,6 +318,7 @@ class _HomePageState extends State<HomePage> {
     super.initState();
     _search.addListener(() => setState(() {}));
     HardwareKeyboard.instance.addHandler(_onKey);
+    _lifecycle = AppLifecycleListener(onStateChange: _onLifecycle);
     unawaited(_start());
   }
 
@@ -318,32 +332,64 @@ class _HomePageState extends State<HomePage> {
       if (mounted) setState(() => _statusError = CreateFolderError(dir.path, err.osError?.message ?? err.message));
     }
     await _syncLibrary();
-    if (mounted) _syncTimer = Timer.periodic(syncInterval, (_) => _syncLibrary());
+    if (mounted) _startPolling();
+  }
+
+  void _startPolling() {
+    _syncTimer?.cancel();
+    _syncTimer = Timer.periodic(syncInterval, (_) => _syncLibrary(requested: false));
+  }
+
+  /// Stops reading the disk while the window is hidden, and catches up as soon as it shows again.
+  void _onLifecycle(AppLifecycleState state) {
+    switch (state) {
+      case AppLifecycleState.hidden || AppLifecycleState.paused || AppLifecycleState.detached:
+        _syncTimer?.cancel();
+        _syncTimer = null;
+      case AppLifecycleState.resumed || AppLifecycleState.inactive:
+        if (_syncTimer != null) return;
+        unawaited(_syncLibrary());
+        _startPolling();
+    }
   }
 
   /// Rescans the library and keeps the same category selected, tracked by name.
-  Future<void> _syncLibrary() async {
-    if (_syncing) return;
+  ///
+  /// A [requested] sync, as after a rename, runs again when it finds a pass under way, since that pass may have
+  /// read the disk before the change; a timer tick ([requested] `false`) is simply skipped.
+  Future<void> _syncLibrary({bool requested = true}) async {
+    if (_syncing) {
+      if (requested) _resync = true;
+      return;
+    }
     _syncing = true;
     try {
-      // Picks up edits made to the shortcuts file by hand.
-      await _hotkeys.reload();
-      final scanned = await scanLibrary(widget.soundsDir);
-      if (!mounted || scanned == null || sameLibrary(scanned, _categories)) return;
-      final selectedName = _selected < _categories.length ? _categories[_selected].name : null;
-      setState(() {
-        _categories = scanned;
-        final restored = scanned.indexWhere((c) => c.name == selectedName);
-        _selected = restored >= 0 ? restored : _selected.clamp(0, scanned.isEmpty ? 0 : scanned.length - 1);
-      });
+      do {
+        _resync = false;
+        await _syncOnce();
+      } while (_resync && mounted);
     } finally {
       _syncing = false;
     }
   }
 
+  Future<void> _syncOnce() async {
+    // Picks up edits made to the shortcuts file by hand.
+    await _hotkeys.reload();
+    final scanned = await scanLibrary(widget.soundsDir);
+    if (!mounted || scanned == null || sameLibrary(scanned, _categories)) return;
+    final selectedName = _selected < _categories.length ? _categories[_selected].name : null;
+    setState(() {
+      _categories = scanned;
+      final restored = scanned.indexWhere((c) => c.name == selectedName);
+      _selected = restored >= 0 ? restored : _selected.clamp(0, scanned.isEmpty ? 0 : scanned.length - 1);
+    });
+  }
+
   @override
   void dispose() {
     _syncTimer?.cancel();
+    _lifecycle.dispose();
     HardwareKeyboard.instance.removeHandler(_onKey);
     _hotkeys.dispose();
     _search.dispose();
@@ -351,15 +397,41 @@ class _HomePageState extends State<HomePage> {
     super.dispose();
   }
 
-  /// Sounds to display: search matches from every category, or the selected category.
+  /// Sounds to display: search matches from every category, ignoring case and accents, or the selected category.
+  ///
+  /// The same list comes back until the library, the selection or the search change, so [_preferredSide] can
+  /// skip measuring it again.
   List<SoundItem> _visibleSounds() {
-    final query = _query.toLowerCase();
-    if (query.isEmpty) return _selected < _categories.length ? _categories[_selected].sounds : const [];
-    return [
-      for (final category in _categories)
-        for (final sound in category.sounds)
-          if (sound.name.toLowerCase().contains(query)) sound,
-    ];
+    final query = foldName(_query);
+    final key = (_categories, _selected, query);
+    if (_visible case (key: final cached, :final sounds) when cached == key) return sounds;
+    final List<SoundItem> sounds;
+    if (query.isEmpty) {
+      sounds = _selected < _categories.length ? _categories[_selected].sounds : const [];
+    } else {
+      sounds = [
+        for (final category in _categories)
+          for (final sound in category.sounds)
+            if (foldName(sound.name).contains(query)) sound,
+      ];
+    }
+    _visible = (key: key, sounds: sounds);
+    return sounds;
+  }
+
+  /// [calculateComfortableSide] of [sounds], measured once per list and text scale.
+  double _preferredSide(List<SoundItem> sounds, TextScaler scaler) {
+    if (_measured case (sounds: final cached, scaler: final cachedScaler, :final side)
+        when identical(cached, sounds) && cachedScaler == scaler) {
+      return side;
+    }
+    final side = calculateComfortableSide(
+      sounds.map((s) => s.name),
+      const TextStyle(fontFamily: fontFamily, fontSize: padTitleSize),
+      scaler,
+    );
+    _measured = (sounds: sounds, scaler: scaler, side: side);
+    return side;
   }
 
   /// The active track and the name of its category, looked up in the library.
@@ -746,11 +818,7 @@ class _HomePageState extends State<HomePage> {
       );
     }
 
-    final preferred = calculateComfortableSide(
-      sounds.map((s) => s.name),
-      const TextStyle(fontFamily: fontFamily, fontSize: padTitleSize),
-      MediaQuery.textScalerOf(context),
-    );
+    final preferred = _preferredSide(sounds, MediaQuery.textScalerOf(context));
     final playingPath = _audio.currentPath;
 
     return Column(

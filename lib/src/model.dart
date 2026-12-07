@@ -63,6 +63,77 @@ final class CategoryTab {
   String toString() => 'CategoryTab($name, ${sounds.length} sounds)';
 }
 
+/// Plain letters and the Latin letters with diacritics that fold to them.
+const Map<String, String> _diacritics = {
+  'a': 'àáâãäåāăą',
+  'c': 'çćč',
+  'd': 'ďđ',
+  'e': 'èéêëēęě',
+  'i': 'ìíîïī',
+  'l': 'ł',
+  'n': 'ñńň',
+  'o': 'òóôõöøōő',
+  's': 'śšş',
+  't': 'ţť',
+  'u': 'ùúûüūůű',
+  'y': 'ýÿ',
+  'z': 'žźż',
+};
+
+final Map<int, int> _folds = {
+  for (final MapEntry(key: plain, value: letters) in _diacritics.entries)
+    for (final unit in letters.codeUnits) unit: plain.codeUnitAt(0),
+};
+
+/// [text] in lowercase and without diacritics, so `Cabeça` and `cabeca` compare equal: for search and sorting.
+String foldName(String text) {
+  final lower = text.toLowerCase();
+  final buffer = StringBuffer();
+  for (final unit in lower.codeUnits) {
+    buffer.writeCharCode(_folds[unit] ?? unit);
+  }
+  return buffer.toString();
+}
+
+bool _isDigit(int unit) => unit >= 0x30 && unit <= 0x39;
+
+/// Orders names as people read them: ignoring case and diacritics, and with runs of digits compared by value,
+/// so `sound 2` comes before `sound 10`. Names that fold to the same text fall back to plain code-unit order, so
+/// the order is total and stable.
+int compareNames(String a, String b) {
+  final x = foldName(a);
+  final y = foldName(b);
+  var i = 0;
+  var j = 0;
+  while (i < x.length && j < y.length) {
+    final cx = x.codeUnitAt(i);
+    final cy = y.codeUnitAt(j);
+    if (_isDigit(cx) && _isDigit(cy)) {
+      final startX = i;
+      final startY = j;
+      while (i < x.length && _isDigit(x.codeUnitAt(i))) {
+        i++;
+      }
+      while (j < y.length && _isDigit(y.codeUnitAt(j))) {
+        j++;
+      }
+      // Compare the numbers without leading zeros: a longer run is larger, then digit by digit.
+      final digitsX = x.substring(startX, i).replaceFirst(RegExp('^0+(?=.)'), '');
+      final digitsY = y.substring(startY, j).replaceFirst(RegExp('^0+(?=.)'), '');
+      final byLength = digitsX.length.compareTo(digitsY.length);
+      if (byLength != 0) return byLength;
+      final byDigits = digitsX.compareTo(digitsY);
+      if (byDigits != 0) return byDigits;
+      continue;
+    }
+    if (cx != cy) return cx.compareTo(cy);
+    i++;
+    j++;
+  }
+  final byRest = (x.length - i).compareTo(y.length - j);
+  return byRest != 0 ? byRest : a.compareTo(b);
+}
+
 /// Returns `true` when both libraries hold the same categories in the same order.
 bool sameLibrary(List<CategoryTab> a, List<CategoryTab> b) {
   if (a.length != b.length) return false;
