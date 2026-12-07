@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-07
+
 ### Added
 
 - A soundboard for Windows, Linux and macOS: every folder in the sounds library becomes a category in the sidebar and every MP3, WAV, OGG or FLAC file in it a square pad. Files placed straight in the library are listed under **General**.
@@ -20,4 +22,5 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A log file, to find out what went wrong.
 - Downloads: a Windows installer and portable zip, a Linux tarball and a macOS zip.
 
-[Unreleased]: https://github.com/AndreAugustoDev/soundpad/commits/main
+[Unreleased]: https://github.com/AndreAugustoDev/soundpad/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/AndreAugustoDev/soundpad/releases/tag/v0.1.0
