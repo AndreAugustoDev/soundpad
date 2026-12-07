@@ -73,6 +73,18 @@ void main() {
       expect(names, ['Horn.jpg', 'other.png']);
     });
 
+    test('replaces a cover whose name differs from the new one only in case', () async {
+      final covers = Directory(p.join(root.path, 'memes', 'covers'));
+      await covers.create();
+      await File(p.join(covers.path, 'HORN.PNG')).writeAsBytes([...png, 1]);
+
+      final saved = await setCoverFromFile(audio, await image('new.png', png));
+      expect(saved, p.join(covers.path, 'Horn.png'));
+      final entries = await covers.list().toList();
+      expect(entries.map((e) => p.basename(e.path)), ['Horn.png']);
+      expect(await File(saved).readAsBytes(), png);
+    });
+
     test('refuses files that are not images', () async {
       await expectLater(
         setCoverFromFile(audio, await image('notes.png', 'hello'.codeUnits)),

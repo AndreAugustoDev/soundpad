@@ -180,6 +180,11 @@ Future<Uint8List> _download(HttpClient http, Uri url) async {
 }
 
 /// Writes [bytes] as the cover of [audioPath] and removes the images it replaces.
+///
+/// The bytes go to a temporary file first, which takes the cover's name once every image with the sound's stem is
+/// gone. Writing straight to the cover's name would, on a case-insensitive disk with a case-sensitive path
+/// comparison (macOS), land in an old `Horn.PNG` that the cleanup then removes as another cover; and a failed
+/// write would leave a broken cover behind.
 Future<String> _save(String audioPath, Uint8List bytes) async {
   final extension = sniffImageExtension(bytes);
   if (extension == null) throw const CoverException(CoverProblem.notImage);
@@ -187,23 +192,35 @@ Future<String> _save(String audioPath, Uint8List bytes) async {
   final dir = Directory(coversDirOf(audioPath));
   final stem = p.basenameWithoutExtension(audioPath);
   final target = p.join(dir.path, '$stem.$extension');
+  // Not an image extension, so neither the scanner nor the cleanup below takes it for a cover.
+  final temporary = File(p.join(dir.path, '.$stem.$extension.part'));
   try {
     await dir.create(recursive: true);
-    await File(target).writeAsBytes(bytes, flush: true);
+    await temporary.writeAsBytes(bytes, flush: true);
     await for (final entity in dir.list(followLinks: false)) {
       final ext = p.extension(entity.path).toLowerCase();
       if (entity is File &&
-          !p.equals(entity.path, target) &&
           p.basenameWithoutExtension(entity.path).toLowerCase() == stem.toLowerCase() &&
           supportedImageExtensions.contains(ext.isEmpty ? '' : ext.substring(1))) {
         await entity.delete();
         _log.info('Removed replaced cover ${entity.path}');
       }
     }
+    await temporary.rename(target);
   } on FileSystemException catch (err) {
     _log.warning('Failed to save cover $target', err);
+    await _deleteQuietly(temporary);
     throw CoverException(CoverProblem.file, err.osError?.message ?? err.message);
   }
   _log.info('Saved cover $target');
   return target;
+}
+
+/// Removes [file] if it exists, logging a failure instead of throwing: used while already reporting another one.
+Future<void> _deleteQuietly(File file) async {
+  try {
+    if (await file.exists()) await file.delete();
+  } on FileSystemException catch (err) {
+    _log.warning('Failed to remove ${file.path}', err);
+  }
 }
