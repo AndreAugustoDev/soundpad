@@ -19,7 +19,7 @@ A simple soundboard for your desktop (Windows, Linux and macOS). Put your audio 
 
 No downloads are published yet, so Soundpad has to be built from source: see [Building Soundpad](BUILD.md). What changes from one version to the next is in the [changelog](CHANGELOG.md). On Linux, Soundpad plays audio through the system's libmpv (`libmpv2` on Debian and Ubuntu).
 
-The first time it opens, Soundpad creates an empty `Soundpad` folder inside your **Music** folder (on Linux, the music folder set in `~/.config/user-dirs.dirs`, or `$XDG_MUSIC_DIR`). Open it from **Settings → Open folder** and fill it like this:
+The first time it opens, Soundpad creates an empty `Soundpad` folder inside your **Music** folder (on Linux, the music folder set in `~/.config/user-dirs.dirs`, or `$XDG_MUSIC_DIR`). Open it from **Settings → Open folder** and fill it like this (or pick another folder with **Settings → Change folder…**, which can move your sounds along):
 
 ```text
 Soundpad/

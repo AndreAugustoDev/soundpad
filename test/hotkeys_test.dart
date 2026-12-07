@@ -182,6 +182,22 @@ void main() {
       expect(registrar.registered, isEmpty);
     });
 
+    test('switching libraries releases the old shortcuts and reads the new file', () async {
+      await bindings.bind(sound('memes/horn.mp3'), ctrlAltK);
+      final other = await Directory.systemTemp.createTemp('soundpad_hotkeys_other_');
+      addTearDown(() => other.delete(recursive: true));
+
+      await bindings.switchLibrary(other.path);
+      expect(bindings.library, other.path);
+      expect(bindings.bindings, isEmpty);
+      expect(registrar.registered, isEmpty);
+
+      await File(p.join(other.path, shortcutsFileName)).writeAsString('bell.mp3: Ctrl+Alt+K\n');
+      await bindings.reload();
+      expect(bindings.bindings, {'bell.mp3': ctrlAltK});
+      expect(registrar.registered.keys, ['bell.mp3']);
+    });
+
     test('pausing turns every shortcut off until resumed', () async {
       await bindings.bind(sound('memes/horn.mp3'), ctrlAltK);
       await bindings.pause();

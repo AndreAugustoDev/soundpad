@@ -394,12 +394,14 @@ final class NoHotkeys implements HotkeyRegistrar {
 ///
 /// Notifies listeners when the bindings or their registration failures change.
 class HotkeyBindings extends ChangeNotifier {
-  /// Creates the bindings of the library in [library], registered through [registrar]. [onPressed] receives the
+  /// Creates the bindings of the library in `library`, registered through [registrar]. [onPressed] receives the
   /// library path of the sound whose shortcut was pressed.
-  HotkeyBindings({required this.library, required this._registrar, required this.onPressed});
+  HotkeyBindings({required this._library, required this._registrar, required this.onPressed});
+
+  String _library;
 
   /// Absolute path of the library folder.
-  final String library;
+  String get library => _library;
 
   /// Called with a sound's library path when its shortcut is pressed.
   final ValueChanged<String> onPressed;
@@ -454,22 +456,36 @@ class HotkeyBindings extends ChangeNotifier {
   /// Rereads the file and registers its shortcuts again when it changed since the last read or write, as after an
   /// edit by hand. Cheap otherwise: one small read.
   Future<void> reload() async {
+    final file = _file;
     String? contents;
     try {
-      contents = await _file.readAsString();
+      contents = await file.readAsString();
     } on PathNotFoundException {
       contents = null;
     } on FileSystemException catch (err) {
-      _log.warning('Failed to read ${_file.path}', err);
+      _log.warning('Failed to read ${file.path}', err);
       return;
     }
-    if (_disposed || contents == _lastContents) return;
+    // A read that started before a library switch belongs to the old library.
+    if (_disposed || file.path != _file.path || contents == _lastContents) return;
     _lastContents = contents;
     _bindings = contents == null
         ? const {}
         : parseShortcutsFile(contents, onInvalid: (entry) => _log.warning('Ignoring shortcut entry "$entry"'));
     notifyListeners();
     await _registerAll();
+  }
+
+  /// Switches to the library in [library]: the current shortcuts are released, and those of its file are read
+  /// by the next [reload].
+  Future<void> switchLibrary(String library) async {
+    if (p.equals(library, _library)) return;
+    _library = library;
+    _lastContents = null;
+    _bindings = const {};
+    notifyListeners();
+    await _registerAll();
+    await reload();
   }
 
   /// Binds [shortcut] to the sound at [audioPath], or unbinds it when `null`, and saves the file. The shortcut

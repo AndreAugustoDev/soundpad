@@ -36,6 +36,10 @@
     "library": "Biblioteca",
     "soundsFolder": "Pasta de sons",
     "openFolder": "Abrir pasta",
+    "changeFolder": "Trocar pasta…",
+    "chooseFolder": "Usar esta pasta",
+    "defaultFolder": "Usar a pasta padrão",
+    "movingSounds": "Movendo os sons…",
     "soundsFolderHint": "Cada subpasta é uma categoria, e cada arquivo de áudio dentro dela vira um pad. Arquivos de áudio colocados direto nesta pasta ficam em Geral."
   },
   "playback": {
@@ -70,6 +74,15 @@
     "confirm": "Excluir",
     "cancel": "Cancelar"
   },
+  "moveLibrary": {
+    "title": "Mover seus sons?",
+    "body": "A pasta atual tem sons. Mover as categorias, sons, capas e atalhos para a nova pasta, ou deixá-los onde estão e só trocar?",
+    "from": "De",
+    "to": "Para",
+    "cancel": "Cancelar",
+    "keep": "Só trocar",
+    "move": "Mover"
+  },
   "cover": {
     "menu": "Definir imagem…",
     "title": "Definir imagem",
@@ -93,6 +106,9 @@
     "dismiss": "Fechar",
     "createFolderFailed": "Não foi possível criar {path}: {error}",
     "openFolderFailed": "Não foi possível abrir a pasta: {error}",
+    "libraryNested": "A nova pasta não pode ser a própria pasta de sons, uma pasta dentro dela nem uma que a contenha.",
+    "libraryExists": "A nova pasta já tem {name}; nada foi movido.",
+    "libraryMoveFailed": "Não foi possível mover os sons: {error}. Tudo ficou na pasta atual.",
     "outputDeviceFailed": "Não foi possível trocar a saída de áudio: {error}",
     "filePickerFailed": "Não foi possível abrir o seletor de arquivos: {error}",
     "renameExists": "Já existe um som chamado {name} nesta categoria.",

@@ -1,5 +1,5 @@
-/// Saved preferences: the interface language, the theme, the audio output device and whether to monitor it,
-/// nothing else.
+/// Saved preferences: the interface language, the theme, the audio output device, whether to monitor it and the
+/// sounds library folder, nothing else.
 library;
 
 import 'package:logging/logging.dart';
@@ -20,6 +20,9 @@ const String outputDeviceKey = 'outputDevice';
 /// Storage key of whether sounds also play on the default device while another one is chosen; absent for on.
 const String monitorKey = 'monitor';
 
+/// Storage key of the sounds library folder's absolute path; absent for the default folder.
+const String libraryFolderKey = 'library';
+
 /// The stored name of a theme mode. See [parseThemeMode].
 String themeModeName(ThemeMode mode) => switch (mode) {
   ThemeMode.dark => 'dark',
@@ -35,7 +38,7 @@ ThemeMode? parseThemeMode(String? name) => switch (name) {
   _ => null,
 };
 
-/// Reads and writes the saved language, theme, output device and monitoring.
+/// Reads and writes the saved language, theme, output device, monitoring and library folder.
 ///
 /// Works without storage too: when the platform store cannot be opened, nothing is remembered and a
 /// warning is logged.
@@ -52,7 +55,7 @@ class Preferences {
     try {
       final store = await SharedPreferencesWithCache.create(
         cacheOptions: const SharedPreferencesWithCacheOptions(
-          allowList: {languageKey, themeKey, outputDeviceKey, monitorKey},
+          allowList: {languageKey, themeKey, outputDeviceKey, monitorKey, libraryFolderKey},
         ),
       );
       return Preferences._(store);
@@ -74,12 +77,17 @@ class Preferences {
   /// Whether sounds also play on the default device while another output device is chosen; on unless turned off.
   bool get monitoring => _store?.getBool(monitorKey) ?? true;
 
-  /// Saves every preference; a `null` [outputDevice] stands for the system default.
+  /// The saved library folder, if one was chosen over the default.
+  String? get library => _store?.getString(libraryFolderKey);
+
+  /// Saves every preference; a `null` [outputDevice] stands for the system default, a `null` [library] for the
+  /// default folder.
   Future<void> save({
     required Locale locale,
     required ThemeMode themeMode,
     required String? outputDevice,
     required bool monitoring,
+    required String? library,
   }) async {
     final store = _store;
     if (store == null) return;
@@ -92,6 +100,11 @@ class Preferences {
         await store.setString(outputDeviceKey, outputDevice);
       }
       await store.setBool(monitorKey, monitoring);
+      if (library == null) {
+        await store.remove(libraryFolderKey);
+      } else {
+        await store.setString(libraryFolderKey, library);
+      }
     } on Object catch (err, stack) {
       _log.warning('Failed to save preferences', err, stack);
     }

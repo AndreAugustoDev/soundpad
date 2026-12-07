@@ -9,6 +9,7 @@ import 'package:soundpad/src/audio.dart';
 import 'package:soundpad/src/pad.dart';
 import 'package:soundpad/src/preferences.dart';
 import 'package:soundpad/src/settings.dart';
+import 'package:soundpad/src/theme.dart';
 
 void main() {
   late Directory root;
@@ -151,6 +152,40 @@ void main() {
     await pumpApp(tester);
     expect(find.text('No sounds yet'), findsOneWidget);
     expect(find.text(root.path), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets('follows a switch to another library folder', (tester) async {
+    await touch(tester, ['old/memes/airhorn.mp3', 'new/drums/kick.wav', 'new/drums/snare.wav']);
+    final settings = SettingsController(
+      preferences: Preferences.none(),
+      locale: const Locale('en', 'US'),
+      themeMode: ThemeMode.dark,
+      audio: audio,
+      library: Directory(p.join(root.path, 'old')),
+    );
+    await tester.binding.setSurfaceSize(const Size(960, 640));
+    await tester.runAsync(() async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildTheme(Brightness.dark),
+          home: HomePage(audio: audio, settings: settings),
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.widgetWithText(CategoryRow, 'memes'), findsOneWidget);
+
+    await tester.runAsync(() async {
+      await settings.setLibrary(Directory(p.join(root.path, 'new')), move: false);
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.widgetWithText(CategoryRow, 'memes'), findsNothing);
+    expect(find.widgetWithText(CategoryRow, 'drums'), findsOneWidget);
+    expect(find.byType(SoundPad), findsNWidgets(2));
+
     await unmount(tester);
   });
 }

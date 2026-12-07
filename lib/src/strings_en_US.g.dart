@@ -56,6 +56,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
   late final Translations$rename$en_US rename = Translations$rename$en_US._(_root);
   late final Translations$shortcut$en_US shortcut = Translations$shortcut$en_US._(_root);
   late final Translations$delete$en_US delete = Translations$delete$en_US._(_root);
+  late final Translations$moveLibrary$en_US moveLibrary = Translations$moveLibrary$en_US._(_root);
   late final Translations$cover$en_US cover = Translations$cover$en_US._(_root);
   late final Translations$empty$en_US empty = Translations$empty$en_US._(_root);
   late final Translations$errors$en_US errors = Translations$errors$en_US._(_root);
@@ -244,6 +245,26 @@ class Translations$settings$en_US {
   /// en-US: 'Open folder'
   String get openFolder => 'Open folder';
 
+  /// Button that picks another folder for the sounds library.
+  ///
+  /// en-US: 'Change folder…'
+  String get changeFolder => 'Change folder…';
+
+  /// Confirm button of the system folder picker that chooses the new sounds folder.
+  ///
+  /// en-US: 'Use this folder'
+  String get chooseFolder => 'Use this folder';
+
+  /// Button that switches the sounds library back to the default folder; shown only while another folder is in use.
+  ///
+  /// en-US: 'Use the default folder'
+  String get defaultFolder => 'Use the default folder';
+
+  /// Shown while the library's contents move to the new folder.
+  ///
+  /// en-US: 'Moving the sounds…'
+  String get movingSounds => 'Moving the sounds…';
+
   /// Explanation under the sounds folder path.
   ///
   /// en-US: 'Each subfolder is a category, and every audio file inside it becomes a pad. Audio files placed directly in this folder go to General.'
@@ -410,6 +431,51 @@ class Translations$delete$en_US {
   String get cancel => 'Cancel';
 }
 
+// Path: moveLibrary
+class Translations$moveLibrary$en_US {
+  Translations$moveLibrary$en_US._(this._root);
+
+  final Translations _root; // ignore: unused_field
+
+  // Translations
+
+  /// Title of the dialog asked when the sounds folder changes while the current one has sounds.
+  ///
+  /// en-US: 'Move your sounds?'
+  String get title => 'Move your sounds?';
+
+  /// Body of the dialog that asks whether the library's contents move to the new folder.
+  ///
+  /// en-US: 'The current folder has sounds. Move its categories, sounds, covers and shortcuts to the new folder, or leave them where they are and only switch?'
+  String get body =>
+      'The current folder has sounds. Move its categories, sounds, covers and shortcuts to the new folder, or leave them where they are and only switch?';
+
+  /// Label of the current sounds folder's path.
+  ///
+  /// en-US: 'From'
+  String get from => 'From';
+
+  /// Label of the new sounds folder's path.
+  ///
+  /// en-US: 'To'
+  String get to => 'To';
+
+  /// Button that keeps the current sounds folder.
+  ///
+  /// en-US: 'Cancel'
+  String get cancel => 'Cancel';
+
+  /// Button that switches to the new folder and leaves the sounds in the old one.
+  ///
+  /// en-US: 'Only switch'
+  String get keep => 'Only switch';
+
+  /// Button that moves everything to the new folder and switches to it.
+  ///
+  /// en-US: 'Move'
+  String get move => 'Move';
+}
+
 // Path: cover
 class Translations$cover$en_US {
   Translations$cover$en_US._(this._root);
@@ -528,6 +594,23 @@ class Translations$errors$en_US {
   /// en-US: 'Could not open the folder: {error}'
   String openFolderFailed({required Object error}) => 'Could not open the folder: ${error}';
 
+  /// The library cannot move into a folder that overlaps it.
+  ///
+  /// en-US: 'The new folder cannot be the sounds folder itself, a folder inside it or one that holds it.'
+  String get libraryNested =>
+      'The new folder cannot be the sounds folder itself, a folder inside it or one that holds it.';
+
+  /// An entry of the library has the name of one already in the new folder.
+  ///
+  /// en-US: 'The new folder already has {name}; nothing was moved.'
+  String libraryExists({required Object name}) => 'The new folder already has ${name}; nothing was moved.';
+
+  /// The library's contents could not be moved; what had moved was put back.
+  ///
+  /// en-US: 'Could not move the sounds: {error}. Everything was left in the current folder.'
+  String libraryMoveFailed({required Object error}) =>
+      'Could not move the sounds: ${error}. Everything was left in the current folder.';
+
   /// The chosen output device could not be used.
   ///
   /// en-US: 'Could not switch the audio output: {error}'
@@ -628,6 +711,10 @@ extension on Translations {
       'settings.library' => 'Library',
       'settings.soundsFolder' => 'Sounds folder',
       'settings.openFolder' => 'Open folder',
+      'settings.changeFolder' => 'Change folder…',
+      'settings.chooseFolder' => 'Use this folder',
+      'settings.defaultFolder' => 'Use the default folder',
+      'settings.movingSounds' => 'Moving the sounds…',
       'settings.soundsFolderHint' => 'Each subfolder is a category, and every audio file inside it becomes a pad. Audio files placed directly in this folder go to General.',
       'playback.play' => 'Play',
       'playback.stop' => 'Stop',
@@ -659,6 +746,13 @@ extension on Translations {
       'delete.irreversible' => 'This cannot be undone.',
       'delete.confirm' => 'Delete',
       'delete.cancel' => 'Cancel',
+      'moveLibrary.title' => 'Move your sounds?',
+      'moveLibrary.body' => 'The current folder has sounds. Move its categories, sounds, covers and shortcuts to the new folder, or leave them where they are and only switch?',
+      'moveLibrary.from' => 'From',
+      'moveLibrary.to' => 'To',
+      'moveLibrary.cancel' => 'Cancel',
+      'moveLibrary.keep' => 'Only switch',
+      'moveLibrary.move' => 'Move',
       'cover.menu' => 'Set image…',
       'cover.title' => 'Set image',
       'cover.fieldHint' => 'Paste an image URL or choose a file',
@@ -681,6 +775,12 @@ extension on Translations {
         required Object error,
       }) => 'Could not create ${path}: ${error}',
       'errors.openFolderFailed' => ({required Object error}) => 'Could not open the folder: ${error}',
+      'errors.libraryNested' =>
+        'The new folder cannot be the sounds folder itself, a folder inside it or one that holds it.',
+      'errors.libraryExists' => ({required Object name}) => 'The new folder already has ${name}; nothing was moved.',
+      'errors.libraryMoveFailed' => ({
+        required Object error,
+      }) => 'Could not move the sounds: ${error}. Everything was left in the current folder.',
       'errors.outputDeviceFailed' => ({required Object error}) => 'Could not switch the audio output: ${error}',
       'errors.filePickerFailed' => ({required Object error}) => 'Could not open the file picker: ${error}',
       'errors.renameExists' => ({required Object name}) => 'There is already a sound named ${name} in this category.',

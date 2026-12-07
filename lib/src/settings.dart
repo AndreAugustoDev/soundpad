@@ -1,19 +1,23 @@
-/// Settings: the interface language, theme and audio output ([SettingsController]) and the page that edits
-/// them ([SettingsPage]).
+/// Settings: the interface language, theme, audio output and sounds library folder ([SettingsController]) and
+/// the page that edits them ([SettingsPage]).
 library;
 
 import 'dart:async';
 import 'dart:io';
 
 import 'package:country_flags/country_flags.dart';
+import 'package:file_selector/file_selector.dart' as file_selector;
 import 'package:flutter/services.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
 
 import 'audio.dart';
+import 'dialogs.dart';
 import 'folders.dart' as folders;
 import 'i18n.dart' as i18n;
 import 'preferences.dart';
+import 'relocate.dart';
 import 'theme.dart';
 
 final Logger _log = Logger('settings');
@@ -21,30 +25,45 @@ final Logger _log = Logger('settings');
 /// Width the settings content is centered in.
 const double _contentWidth = 560;
 
-/// The interface language, theme and audio output device, saved through [Preferences] as soon as they change.
+/// The interface language, theme, audio output device and sounds library folder, saved through [Preferences] as
+/// soon as they change.
 ///
 /// Shared by the app root, which applies them, and [SettingsPage], which edits them, so the page stays current
 /// while it is open. The output device is switched on [audio], which already plays through the saved one.
 class SettingsController extends ChangeNotifier {
-  /// Creates the controller with [locale] and [themeMode], saving later changes to [preferences]. The saved
-  /// [outputDevice] is kept until another is chosen, even while it is not connected.
+  /// Creates the controller with [locale] and [themeMode] and the sounds in [library], saving later changes to
+  /// [preferences]. The saved [outputDevice] is kept until another is chosen, even while it is not connected.
+  /// [defaultLibrary], the folder used when none is chosen, is [library] unless given.
   SettingsController({
     required this._preferences,
     required this._locale,
     required this._themeMode,
     required this._audio,
+    required Directory library,
+    Directory? defaultLibrary,
     String? outputDevice,
-  }) : _savedOutputDevice = outputDevice;
+  }) : _library = library,
+       defaultLibrary = defaultLibrary ?? library,
+       _savedOutputDevice = outputDevice;
 
   /// Creates the controller from the values saved in [preferences]. Without them, the language is the first of
-  /// the operating system's [systemLocales] that is shipped and the theme follows the system.
-  factory SettingsController.load(Preferences preferences, List<Locale> systemLocales, AudioEngine audio) {
+  /// the operating system's [systemLocales] that is shipped, the theme follows the system and the sounds are in
+  /// [defaultLibrary].
+  factory SettingsController.load(
+    Preferences preferences,
+    List<Locale> systemLocales,
+    AudioEngine audio,
+    Directory defaultLibrary,
+  ) {
     final available = i18n.availableLocales();
+    final saved = preferences.library;
     return SettingsController(
       preferences: preferences,
       locale: i18n.parseLocale(available, preferences.language) ?? i18n.detect(available, systemLocales),
       themeMode: preferences.themeMode ?? ThemeMode.system,
       audio: audio,
+      library: saved != null && p.isAbsolute(saved) ? Directory(saved) : defaultLibrary,
+      defaultLibrary: defaultLibrary,
       outputDevice: preferences.outputDevice,
     );
   }
@@ -54,6 +73,31 @@ class SettingsController extends ChangeNotifier {
   Locale _locale;
   ThemeMode _themeMode;
   String? _savedOutputDevice;
+  Directory _library;
+
+  /// The library folder used when none was chosen: [folders.defaultSoundsDir].
+  final Directory defaultLibrary;
+
+  /// Absolute path of the sounds library.
+  Directory get library => _library;
+
+  /// Whether the library is the [defaultLibrary].
+  bool get isDefaultLibrary => p.equals(_library.path, defaultLibrary.path);
+
+  /// Switches the library to [folder] and saves the choice; with [move], everything in the current library is
+  /// first moved into it (see [moveLibrary]). Playback stops either way, since the playing sound leaves the
+  /// library shown.
+  ///
+  /// Throws a [RelocateException] when the move fails; the library is then left as it was.
+  Future<void> setLibrary(Directory folder, {required bool move}) async {
+    final target = Directory(p.normalize(folder.absolute.path));
+    if (p.equals(target.path, _library.path)) return;
+    await _audio.stop();
+    if (move) await moveLibrary(_library, target);
+    _log.info('Library switched from ${_library.path} to ${target.path}');
+    _library = target;
+    _changed();
+  }
 
   /// Interface language.
   Locale get locale => _locale;
@@ -109,29 +153,34 @@ class SettingsController extends ChangeNotifier {
         themeMode: _themeMode,
         outputDevice: _savedOutputDevice,
         monitoring: _audio.monitoring,
+        library: isDefaultLibrary ? null : _library.path,
       ),
     );
   }
 }
 
+/// Asks the user for a folder, starting in [initialDirectory]; `null` when cancelled. The signature of
+/// `file_selector`'s `getDirectoryPath`.
+typedef FolderPicker = Future<String?> Function({String? initialDirectory, String? confirmButtonText});
+
 /// Full-window page with the language, the theme and where the sounds come from. `Esc` closes it.
 class SettingsPage extends StatelessWidget {
-  /// Creates the page editing [settings], showing [soundsDir] as the library folder.
+  /// Creates the page editing [settings].
   const SettingsPage({
     super.key,
     required this.settings,
-    required this.soundsDir,
     this.openFolder = folders.openFolder,
+    this.pickFolder = file_selector.getDirectoryPath,
   });
 
-  /// Language and theme being edited.
+  /// Settings being edited, the library folder among them.
   final SettingsController settings;
-
-  /// Absolute path of the sounds library.
-  final Directory soundsDir;
 
   /// Shows a folder in the system file manager; [folders.openFolder] unless replaced, as in tests.
   final Future<void> Function(String path) openFolder;
+
+  /// Asks for the new library folder; the system folder picker unless replaced, as in tests.
+  final FolderPicker pickFolder;
 
   @override
   Widget build(BuildContext context) {
@@ -199,7 +248,7 @@ class SettingsPage extends StatelessWidget {
                     children: [
                       _Field(
                         label: t.settings.soundsFolder,
-                        child: _SoundsFolder(path: soundsDir.path, openFolder: openFolder),
+                        child: _SoundsFolder(settings: settings, openFolder: openFolder, pickFolder: pickFolder),
                       ),
                     ],
                   ),
@@ -396,57 +445,146 @@ class _MonitorSwitch extends StatelessWidget {
   }
 }
 
-/// The library path, a hint about its layout and a button that opens it in the file manager.
+/// The library path, a hint about its layout, and buttons that open it in the file manager, switch it to another
+/// folder (asking whether its sounds move along) or back to the default one.
 ///
-/// A failure to open it is logged and shown under the button, since the main window's status bar is hidden
-/// behind this page.
+/// Failures are logged and shown under the buttons, since the main window's status bar is hidden behind this page.
 class _SoundsFolder extends StatefulWidget {
-  const _SoundsFolder({required this.path, required this.openFolder});
+  const _SoundsFolder({required this.settings, required this.openFolder, required this.pickFolder});
 
-  final String path;
+  final SettingsController settings;
   final Future<void> Function(String path) openFolder;
+  final FolderPicker pickFolder;
 
   @override
   State<_SoundsFolder> createState() => _SoundsFolderState();
 }
 
 class _SoundsFolderState extends State<_SoundsFolder> {
-  /// Why the last attempt to open the folder failed, from the operating system; unformatted, so the message
-  /// follows language changes.
-  String? _error;
+  /// Why the last action failed, formatted in the language shown, so the message follows language changes.
+  String Function(i18n.Translations t)? _error;
+
+  /// Set while the library moves to another folder: the buttons wait for it.
+  bool _moving = false;
+
+  SettingsController get _settings => widget.settings;
 
   Future<void> _open() async {
+    final path = _settings.library.path;
     setState(() => _error = null);
     try {
-      await widget.openFolder(widget.path);
+      await widget.openFolder(path);
     } on Object catch (err, stack) {
-      _log.warning('Failed to open ${widget.path} in the file manager', err, stack);
-      if (mounted) setState(() => _error = err is ProcessException ? err.message : '$err');
+      _log.warning('Failed to open $path in the file manager', err, stack);
+      final detail = err is ProcessException ? err.message : '$err';
+      if (mounted) setState(() => _error = (t) => t.errors.openFolderFailed(error: detail));
     }
   }
+
+  /// Asks for a folder with the system picker, then switches to it.
+  Future<void> _change() async {
+    final t = context.t;
+    setState(() => _error = null);
+    final String? path;
+    try {
+      path = await widget.pickFolder(
+        initialDirectory: _settings.library.parent.path,
+        confirmButtonText: t.settings.chooseFolder,
+      );
+    } on Object catch (err, stack) {
+      _log.severe('Failed to open the folder picker', err, stack);
+      if (mounted) setState(() => _error = (t) => t.errors.filePickerFailed(error: '$err'));
+      return;
+    }
+    if (path != null && mounted) await _switchTo(Directory(path));
+  }
+
+  /// Switches the library to [folder]; when the current one holds anything, asks first whether it moves along.
+  Future<void> _switchTo(Directory folder) async {
+    final current = _settings.library;
+    if (p.equals(p.normalize(folder.absolute.path), current.path)) return;
+    var move = false;
+    List<FileSystemEntity> entries;
+    try {
+      entries = await libraryEntries(current);
+    } on FileSystemException catch (err) {
+      // An unreadable library has nothing to move from: only switching makes sense.
+      _log.warning('Failed to list ${current.path}', err);
+      entries = const [];
+    }
+    if (entries.isNotEmpty) {
+      if (!mounted) return;
+      final choice = await showDialog<LibrarySwitch>(
+        context: context,
+        builder: (_) => MoveLibraryDialog(from: current.path, to: folder.path),
+      );
+      if (choice == null) return;
+      move = choice == LibrarySwitch.move;
+    }
+    if (!mounted) return;
+    setState(() => _moving = true);
+    try {
+      await _settings.setLibrary(folder, move: move);
+    } on RelocateException catch (err) {
+      if (mounted) setState(() => _error = (t) => _moveFailure(t, err));
+    } finally {
+      if (mounted) setState(() => _moving = false);
+    }
+  }
+
+  String _moveFailure(i18n.Translations t, RelocateException err) => switch (err.problem) {
+    RelocateProblem.nested => t.errors.libraryNested,
+    RelocateProblem.exists => t.errors.libraryExists(name: err.name ?? ''),
+    RelocateProblem.failed => t.errors.libraryMoveFailed(error: [?err.name, ?err.detail].join(': ')),
+  };
 
   @override
   Widget build(BuildContext context) {
     final palette = Palette.of(context);
     final t = context.t;
+    final idle = !_moving;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SelectableText(widget.path, style: TextStyle(fontSize: 13, color: palette.text)),
+        SelectableText(_settings.library.path, style: TextStyle(fontSize: 13, color: palette.text)),
         const SizedBox(height: 4),
         Text(t.settings.soundsFolderHint, style: TextStyle(fontSize: 12, color: palette.textMuted)),
         const SizedBox(height: 10),
-        OutlinedButton.icon(
-          onPressed: () => unawaited(_open()),
-          icon: const Icon(Icons.folder_open_outlined, size: 16),
-          label: Text(t.settings.openFolder),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            OutlinedButton.icon(
+              onPressed: idle ? () => unawaited(_open()) : null,
+              icon: const Icon(Icons.folder_open_outlined, size: 16),
+              label: Text(t.settings.openFolder),
+            ),
+            OutlinedButton.icon(
+              onPressed: idle ? () => unawaited(_change()) : null,
+              icon: const Icon(Icons.drive_folder_upload_outlined, size: 16),
+              label: Text(t.settings.changeFolder),
+            ),
+            if (!_settings.isDefaultLibrary)
+              TextButton.icon(
+                onPressed: idle ? () => unawaited(_switchTo(_settings.defaultLibrary)) : null,
+                icon: const Icon(Icons.restore, size: 16),
+                label: Text(t.settings.defaultFolder),
+              ),
+          ],
         ),
+        if (_moving) ...[
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              const SizedBox.square(dimension: 14, child: CircularProgressIndicator(strokeWidth: 2)),
+              const SizedBox(width: 8),
+              Text(t.settings.movingSounds, style: TextStyle(fontSize: 12, color: palette.textMuted)),
+            ],
+          ),
+        ],
         if (_error case final error?) ...[
           const SizedBox(height: 6),
-          Text(
-            t.errors.openFolderFailed(error: error),
-            style: TextStyle(fontSize: 12, color: palette.danger),
-          ),
+          Text(error(t), style: TextStyle(fontSize: 12, color: palette.danger)),
         ],
       ],
     );

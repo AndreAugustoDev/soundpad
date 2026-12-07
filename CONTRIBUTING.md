@@ -59,7 +59,7 @@ lib/
     ├── app.dart         # App root, main page, in-app shortcuts, pad menu
     ├── audio.dart       # Playback, volume, mute, position, output device
     ├── covers.dart      # Setting a pad's image from a file or URL
-    ├── dialogs.dart     # Cover, rename, shortcut and delete dialogs
+    ├── dialogs.dart     # Cover, rename, shortcut, delete and move-library dialogs
     ├── folders.dart     # Default sounds folder, opening it in the file manager
     ├── hotkeys.dart     # System-wide shortcuts and shortcuts.yml
     ├── i18n.dart        # Available languages, their texts (context.t) and system language detection
@@ -68,7 +68,8 @@ lib/
     ├── model.dart       # SoundItem, CategoryTab
     ├── pad.dart         # Pad, marquee title, category row
     ├── panels.dart      # Sidebar, search, volume, bottom bars
-    ├── preferences.dart # Saved language, theme and output device
+    ├── preferences.dart # Saved language, theme, output device and library folder
+    ├── relocate.dart    # Moving the library to another folder
     ├── rename.dart      # Renaming a sound and its covers
     ├── scanner.dart     # Disk scan and cover pairing
     ├── settings.dart    # Settings page and its controller

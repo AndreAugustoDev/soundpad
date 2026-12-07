@@ -4,16 +4,23 @@ import 'package:country_flags/country_flags.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
 import 'package:soundpad/src/audio.dart';
 import 'package:soundpad/src/i18n.dart';
 import 'package:soundpad/src/preferences.dart';
+import 'package:soundpad/src/relocate.dart';
 import 'package:soundpad/src/settings.dart';
 import 'package:soundpad/src/theme.dart';
 
 void main() {
   group('SettingsController', () {
     test('starts from the system language and theme without saved preferences', () {
-      final settings = SettingsController.load(Preferences.none(), const [Locale('pt', 'BR')], AudioEngine.disabled());
+      final settings = SettingsController.load(
+        Preferences.none(),
+        const [Locale('pt', 'BR')],
+        AudioEngine.disabled(),
+        Directory('sounds'),
+      );
       expect(settings.locale, const Locale('pt', 'BR'));
       expect(settings.themeMode, ThemeMode.system);
     });
@@ -24,6 +31,7 @@ void main() {
         locale: const Locale('en', 'US'),
         themeMode: ThemeMode.system,
         audio: AudioEngine.disabled(),
+        library: Directory('sounds'),
       );
       var notified = 0;
       settings.addListener(() => notified++);
@@ -47,6 +55,7 @@ void main() {
         locale: const Locale('en', 'US'),
         themeMode: ThemeMode.system,
         audio: audio,
+        library: Directory('sounds'),
       );
       var notified = 0;
       settings.addListener(() => notified++);
@@ -58,6 +67,44 @@ void main() {
       expect(audio.monitoring, isFalse);
       expect(notified, 1);
     });
+
+    test('switches the library, moving its contents when asked', () async {
+      final root = await Directory.systemTemp.createTemp('soundpad_settings_test_');
+      addTearDown(() => root.delete(recursive: true));
+      final home = Directory(p.join(root.path, 'Soundpad'));
+      await File(p.join(home.path, 'memes', 'horn.mp3')).create(recursive: true);
+      final settings = SettingsController(
+        preferences: Preferences.none(),
+        locale: const Locale('en', 'US'),
+        themeMode: ThemeMode.system,
+        audio: AudioEngine.disabled(),
+        library: home,
+      );
+      var notified = 0;
+      settings.addListener(() => notified++);
+      expect(settings.isDefaultLibrary, isTrue);
+
+      final kept = Directory(p.join(root.path, 'kept'));
+      await settings.setLibrary(kept, move: false);
+      expect(settings.library.path, kept.path);
+      expect(settings.isDefaultLibrary, isFalse);
+      expect(await File(p.join(home.path, 'memes', 'horn.mp3')).exists(), isTrue);
+
+      await settings.setLibrary(home, move: false);
+      final moved = Directory(p.join(root.path, 'moved'));
+      await settings.setLibrary(moved, move: true);
+      expect(await File(p.join(moved.path, 'memes', 'horn.mp3')).exists(), isTrue);
+      expect(await Directory(p.join(home.path, 'memes')).exists(), isFalse);
+      expect(notified, 3);
+
+      // A failed move leaves the library as it was.
+      await expectLater(
+        settings.setLibrary(Directory(p.join(moved.path, 'inside')), move: true),
+        throwsA(isA<RelocateException>()),
+      );
+      expect(settings.library.path, moved.path);
+      expect(notified, 3);
+    });
   });
 
   testWidgets('the page edits the theme and language and closes on Esc', (tester) async {
@@ -67,6 +114,7 @@ void main() {
       locale: const Locale('en', 'US'),
       themeMode: ThemeMode.system,
       audio: AudioEngine.disabled(),
+      library: Directory('sounds'),
     );
     final folder = Directory('sounds');
 
@@ -82,11 +130,8 @@ void main() {
           themeMode: settings.themeMode,
           home: Builder(
             builder: (context) => TextButton(
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => SettingsPage(settings: settings, soundsDir: folder),
-                ),
-              ),
+              onPressed: () =>
+                  Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SettingsPage(settings: settings))),
               child: const Text('open'),
             ),
           ),
@@ -145,8 +190,8 @@ void main() {
             locale: const Locale('en', 'US'),
             themeMode: ThemeMode.dark,
             audio: AudioEngine.disabled(),
+            library: Directory('sounds'),
           ),
-          soundsDir: folder,
           openFolder: openFolder,
         ),
       ),
@@ -185,8 +230,8 @@ void main() {
             locale: const Locale('en', 'US'),
             themeMode: ThemeMode.light,
             audio: audio,
+            library: Directory('sounds'),
           ),
-          soundsDir: Directory('sounds'),
         ),
       ),
     );
@@ -199,5 +244,74 @@ void main() {
     await tester.tap(find.widgetWithText(CheckedPopupMenuItem<({String? name})>, 'System default'));
     await tester.pumpAndSettle();
     expect(find.text('Could not switch the audio output: no audio output'), findsOneWidget);
+  });
+
+  testWidgets('Change folder asks whether the sounds move, then switches', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(960, 900));
+    final root = (await tester.runAsync(() => Directory.systemTemp.createTemp('soundpad_settings_page_')))!;
+    addTearDown(() => root.delete(recursive: true));
+    final home = Directory(p.join(root.path, 'Soundpad'));
+    await tester.runAsync(() => File(p.join(home.path, 'bell.mp3')).create(recursive: true));
+    final settings = SettingsController(
+      preferences: Preferences.none(),
+      locale: const Locale('en', 'US'),
+      themeMode: ThemeMode.dark,
+      audio: AudioEngine.disabled(),
+      library: home,
+    );
+    var picked = p.join(root.path, 'kept');
+    Future<String?> pickFolder({String? initialDirectory, String? confirmButtonText}) async => picked;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        supportedLocales: supportedLocales,
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        theme: buildTheme(Brightness.dark),
+        home: SettingsPage(settings: settings, pickFolder: pickFolder),
+      ),
+    );
+
+    /// Lets the real disk work started by a tap finish, then shows its result.
+    Future<void> settle() async {
+      for (var i = 0; i < 40 && (i < 8 || find.text('Moving the sounds…').evaluate().isNotEmpty); i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+        await tester.pump();
+      }
+    }
+
+    expect(find.text('Use the default folder'), findsNothing);
+    await tester.tap(find.text('Change folder…'));
+    await settle();
+    expect(find.text('Move your sounds?'), findsOneWidget);
+    await tester.tap(find.text('Only switch'));
+    await settle();
+    expect(settings.library.path, picked);
+    expect(find.text(picked), findsOneWidget);
+    expect(await tester.runAsync(() => File(p.join(home.path, 'bell.mp3')).exists()), isTrue);
+
+    // The new folder is empty: going back to the default asks nothing.
+    await tester.tap(find.text('Use the default folder'));
+    await settle();
+    expect(find.text('Move your sounds?'), findsNothing);
+    expect(settings.library.path, home.path);
+
+    picked = p.join(root.path, 'moved');
+    await tester.tap(find.text('Change folder…'));
+    await settle();
+    expect(find.text('Move your sounds?'), findsOneWidget);
+    await tester.tap(find.text('Move'));
+    await settle();
+    expect(settings.library.path, picked);
+    expect(await tester.runAsync(() => File(p.join(picked, 'bell.mp3')).exists()), isTrue);
+
+    // Moving into a folder inside the library is refused, and the reason shown.
+    picked = p.join(picked, 'inside');
+    await tester.runAsync(() => Directory(picked).create());
+    await tester.tap(find.text('Change folder…'));
+    await settle();
+    await tester.tap(find.text('Move'));
+    await settle();
+    expect(find.textContaining('cannot be the sounds folder itself'), findsOneWidget);
+    expect(settings.library.path, p.join(root.path, 'moved'));
   });
 }

@@ -63,6 +63,8 @@ class TranslationsPtBr with BaseTranslations<AppLocale, Translations> implements
   @override
   late final Translations$delete$pt_BR delete = Translations$delete$pt_BR._(_root);
   @override
+  late final Translations$moveLibrary$pt_BR moveLibrary = Translations$moveLibrary$pt_BR._(_root);
+  @override
   late final Translations$cover$pt_BR cover = Translations$cover$pt_BR._(_root);
   @override
   late final Translations$empty$pt_BR empty = Translations$empty$pt_BR._(_root);
@@ -160,6 +162,14 @@ class Translations$settings$pt_BR implements Translations$settings$en_US {
   @override
   String get openFolder => 'Abrir pasta';
   @override
+  String get changeFolder => 'Trocar pasta…';
+  @override
+  String get chooseFolder => 'Usar esta pasta';
+  @override
+  String get defaultFolder => 'Usar a pasta padrão';
+  @override
+  String get movingSounds => 'Movendo os sons…';
+  @override
   String get soundsFolderHint =>
       'Cada subpasta é uma categoria, e cada arquivo de áudio dentro dela vira um pad. Arquivos de áudio colocados direto nesta pasta ficam em Geral.';
 }
@@ -251,6 +261,30 @@ class Translations$delete$pt_BR implements Translations$delete$en_US {
   String get cancel => 'Cancelar';
 }
 
+// Path: moveLibrary
+class Translations$moveLibrary$pt_BR implements Translations$moveLibrary$en_US {
+  Translations$moveLibrary$pt_BR._(this._root);
+
+  final TranslationsPtBr _root; // ignore: unused_field
+
+  // Translations
+  @override
+  String get title => 'Mover seus sons?';
+  @override
+  String get body =>
+      'A pasta atual tem sons. Mover as categorias, sons, capas e atalhos para a nova pasta, ou deixá-los onde estão e só trocar?';
+  @override
+  String get from => 'De';
+  @override
+  String get to => 'Para';
+  @override
+  String get cancel => 'Cancelar';
+  @override
+  String get keep => 'Só trocar';
+  @override
+  String get move => 'Mover';
+}
+
 // Path: cover
 class Translations$cover$pt_BR implements Translations$cover$en_US {
   Translations$cover$pt_BR._(this._root);
@@ -315,6 +349,14 @@ class Translations$errors$pt_BR implements Translations$errors$en_US {
       'Não foi possível criar ${path}: ${error}';
   @override
   String openFolderFailed({required Object error}) => 'Não foi possível abrir a pasta: ${error}';
+  @override
+  String get libraryNested =>
+      'A nova pasta não pode ser a própria pasta de sons, uma pasta dentro dela nem uma que a contenha.';
+  @override
+  String libraryExists({required Object name}) => 'A nova pasta já tem ${name}; nada foi movido.';
+  @override
+  String libraryMoveFailed({required Object error}) =>
+      'Não foi possível mover os sons: ${error}. Tudo ficou na pasta atual.';
   @override
   String outputDeviceFailed({required Object error}) => 'Não foi possível trocar a saída de áudio: ${error}';
   @override
@@ -383,6 +425,10 @@ extension on TranslationsPtBr {
       'settings.library' => 'Biblioteca',
       'settings.soundsFolder' => 'Pasta de sons',
       'settings.openFolder' => 'Abrir pasta',
+      'settings.changeFolder' => 'Trocar pasta…',
+      'settings.chooseFolder' => 'Usar esta pasta',
+      'settings.defaultFolder' => 'Usar a pasta padrão',
+      'settings.movingSounds' => 'Movendo os sons…',
       'settings.soundsFolderHint' => 'Cada subpasta é uma categoria, e cada arquivo de áudio dentro dela vira um pad. Arquivos de áudio colocados direto nesta pasta ficam em Geral.',
       'playback.play' => 'Tocar',
       'playback.stop' => 'Parar',
@@ -414,6 +460,13 @@ extension on TranslationsPtBr {
       'delete.irreversible' => 'Não é possível desfazer.',
       'delete.confirm' => 'Excluir',
       'delete.cancel' => 'Cancelar',
+      'moveLibrary.title' => 'Mover seus sons?',
+      'moveLibrary.body' => 'A pasta atual tem sons. Mover as categorias, sons, capas e atalhos para a nova pasta, ou deixá-los onde estão e só trocar?',
+      'moveLibrary.from' => 'De',
+      'moveLibrary.to' => 'Para',
+      'moveLibrary.cancel' => 'Cancelar',
+      'moveLibrary.keep' => 'Só trocar',
+      'moveLibrary.move' => 'Mover',
       'cover.menu' => 'Definir imagem…',
       'cover.title' => 'Definir imagem',
       'cover.fieldHint' => 'Cole a URL de uma imagem ou escolha um arquivo',
@@ -436,6 +489,12 @@ extension on TranslationsPtBr {
         required Object error,
       }) => 'Não foi possível criar ${path}: ${error}',
       'errors.openFolderFailed' => ({required Object error}) => 'Não foi possível abrir a pasta: ${error}',
+      'errors.libraryNested' =>
+        'A nova pasta não pode ser a própria pasta de sons, uma pasta dentro dela nem uma que a contenha.',
+      'errors.libraryExists' => ({required Object name}) => 'A nova pasta já tem ${name}; nada foi movido.',
+      'errors.libraryMoveFailed' => ({
+        required Object error,
+      }) => 'Não foi possível mover os sons: ${error}. Tudo ficou na pasta atual.',
       'errors.outputDeviceFailed' => ({required Object error}) => 'Não foi possível trocar a saída de áudio: ${error}',
       'errors.filePickerFailed' => ({
         required Object error,

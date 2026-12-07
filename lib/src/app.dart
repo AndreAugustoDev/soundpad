@@ -45,7 +45,8 @@ final SingleActivator settingsShortcut = SingleActivator(LogicalKeyboardKey.comm
 
 /// Root widget: applies the interface language and theme held by its [SettingsController].
 class SoundpadApp extends StatefulWidget {
-  /// Creates the app reading its saved language and theme from [preferences] and its sounds from [soundsDir].
+  /// Creates the app reading its saved settings from [preferences]; the sounds come from the saved library folder,
+  /// or [soundsDir] when none was chosen.
   const SoundpadApp({
     super.key,
     required this.preferences,
@@ -60,10 +61,10 @@ class SoundpadApp extends StatefulWidget {
   /// Registers the sounds' keyboard shortcuts with the system.
   final HotkeyRegistrar hotkeys;
 
-  /// Saved language and theme.
+  /// Saved settings.
   final Preferences preferences;
 
-  /// Absolute path of the sounds library.
+  /// Absolute path of the default sounds library.
   final Directory soundsDir;
 
   @override
@@ -75,6 +76,7 @@ class _SoundpadAppState extends State<SoundpadApp> {
     widget.preferences,
     WidgetsBinding.instance.platformDispatcher.locales,
     widget.audio,
+    widget.soundsDir,
   );
 
   @override
@@ -95,7 +97,7 @@ class _SoundpadAppState extends State<SoundpadApp> {
       theme: buildTheme(Brightness.light),
       darkTheme: buildTheme(Brightness.dark),
       themeMode: _settings.themeMode,
-      home: HomePage(audio: widget.audio, soundsDir: widget.soundsDir, settings: _settings, hotkeys: widget.hotkeys),
+      home: HomePage(audio: widget.audio, settings: _settings, hotkeys: widget.hotkeys),
     ),
   );
 }
@@ -258,14 +260,8 @@ final class AskShortcutAction extends PadAction {
 
 /// The main window: sidebar, search row, pad grid and the bottom bars.
 class HomePage extends StatefulWidget {
-  /// Creates the page for the library in [soundsDir].
-  const HomePage({
-    super.key,
-    required this.audio,
-    required this.soundsDir,
-    required this.settings,
-    this.hotkeys = const NoHotkeys(),
-  });
+  /// Creates the page for the library chosen in [settings], following it when it changes.
+  const HomePage({super.key, required this.audio, required this.settings, this.hotkeys = const NoHotkeys()});
 
   /// Registers the sounds' keyboard shortcuts with the system.
   final HotkeyRegistrar hotkeys;
@@ -273,10 +269,7 @@ class HomePage extends StatefulWidget {
   /// Playback engine.
   final AudioEngine audio;
 
-  /// Absolute path of the sounds library.
-  final Directory soundsDir;
-
-  /// Language and theme, edited on the settings page.
+  /// Language, theme and library folder, edited on the settings page.
   final SettingsController settings;
 
   @override
@@ -306,9 +299,12 @@ class _HomePageState extends State<HomePage> {
   int _selected = 0;
   StatusError? _statusError;
 
+  /// The library shown, which follows [SettingsController.library].
+  late Directory _library = widget.settings.library;
+
   /// The sounds' keyboard shortcuts, kept in step with the library's shortcuts file.
   late final HotkeyBindings _hotkeys = HotkeyBindings(
-    library: widget.soundsDir.path,
+    library: _library.path,
     registrar: widget.hotkeys,
     onPressed: _onHotkey,
   );
@@ -324,12 +320,31 @@ class _HomePageState extends State<HomePage> {
     _search.addListener(() => setState(() {}));
     HardwareKeyboard.instance.addHandler(_onKey);
     _lifecycle = AppLifecycleListener(onStateChange: _onLifecycle);
+    widget.settings.addListener(_onSettings);
     unawaited(_start());
+  }
+
+  /// Shows the new library when the settings switch it: the old one's sounds, shortcuts and errors go away.
+  void _onSettings() {
+    final library = widget.settings.library;
+    if (p.equals(library.path, _library.path)) return;
+    setState(() {
+      _library = library;
+      _categories = const [];
+      _selected = 0;
+      _statusError = null;
+    });
+    unawaited(_switchLibrary());
+  }
+
+  Future<void> _switchLibrary() async {
+    await _hotkeys.switchLibrary(_library.path);
+    if (mounted) await _start();
   }
 
   /// Creates the sounds folder if needed, loads the library and starts polling the disk.
   Future<void> _start() async {
-    final dir = widget.soundsDir;
+    final dir = _library;
     try {
       if (!await dir.exists()) await dir.create(recursive: true);
     } on FileSystemException catch (err) {
@@ -381,8 +396,10 @@ class _HomePageState extends State<HomePage> {
   Future<void> _syncOnce() async {
     // Picks up edits made to the shortcuts file by hand.
     await _hotkeys.reload();
-    final scanned = await scanLibrary(widget.soundsDir);
-    if (!mounted || scanned == null || sameLibrary(scanned, _categories)) return;
+    final library = _library;
+    final scanned = await scanLibrary(library);
+    // A pass that started before a library switch read the old one; the pass that follows reads the new one.
+    if (!mounted || library != _library || scanned == null || sameLibrary(scanned, _categories)) return;
     final selectedName = _selected < _categories.length ? _categories[_selected].name : null;
     setState(() {
       _categories = scanned;
@@ -395,6 +412,7 @@ class _HomePageState extends State<HomePage> {
   void dispose() {
     _syncTimer?.cancel();
     _lifecycle.dispose();
+    widget.settings.removeListener(_onSettings);
     HardwareKeyboard.instance.removeHandler(_onKey);
     _hotkeys.dispose();
     _search.dispose();
@@ -480,7 +498,7 @@ class _HomePageState extends State<HomePage> {
     final wanted = libraryPath.toLowerCase();
     for (final category in _categories) {
       for (final sound in category.sounds) {
-        if (libraryKey(widget.soundsDir.path, sound.path).toLowerCase() != wanted) continue;
+        if (libraryKey(_library.path, sound.path).toLowerCase() != wanted) continue;
         unawaited(_apply(_audio.currentPath == sound.path ? const StopAction() : PlayAction(sound.path)));
         return;
       }
@@ -516,7 +534,7 @@ class _HomePageState extends State<HomePage> {
       return;
     }
     if (shortcut == null) return;
-    final failure = _hotkeys.failures[libraryKey(widget.soundsDir.path, path)];
+    final failure = _hotkeys.failures[libraryKey(_library.path, path)];
     if (failure != null && mounted) {
       final keys = shortcut.label(defaultTargetPlatform);
       setState(() => _statusError = ShortcutError(path, ShortcutProblem.unavailable, failure, keys: keys));
@@ -526,7 +544,7 @@ class _HomePageState extends State<HomePage> {
   /// Shows in the status bar that the shortcuts file could not be written, as [err] says.
   void _showShortcutsSaveError(FileSystemException err) {
     if (!mounted) return;
-    final file = p.join(widget.soundsDir.path, shortcutsFileName);
+    final file = p.join(_library.path, shortcutsFileName);
     setState(() => _statusError = ShortcutError(file, ShortcutProblem.save, err.detail));
   }
 
@@ -687,11 +705,8 @@ class _HomePageState extends State<HomePage> {
   }
 
   /// Shows the settings page over the main window until the user leaves it.
-  Future<void> _openSettings() => Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      builder: (_) => SettingsPage(settings: widget.settings, soundsDir: widget.soundsDir),
-    ),
-  );
+  Future<void> _openSettings() =>
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SettingsPage(settings: widget.settings)));
 
   @override
   Widget build(BuildContext context) {
@@ -783,7 +798,7 @@ class _HomePageState extends State<HomePage> {
           title: t.empty.libraryTitle,
           body: t.empty.libraryBody,
           details: [
-            SelectableText(widget.soundsDir.path, style: TextStyle(fontSize: 13, color: palette.text)),
+            SelectableText(_library.path, style: TextStyle(fontSize: 13, color: palette.text)),
             Text(t.empty.coverTip, style: TextStyle(fontSize: 13, color: palette.textMuted)),
           ],
         ),
@@ -836,8 +851,7 @@ class _HomePageState extends State<HomePage> {
                     coverRevision: _coverRevision,
                     shortcut: shortcut?.label(defaultTargetPlatform),
                     shortcutFailed:
-                        shortcut != null &&
-                        _hotkeys.failures.containsKey(libraryKey(widget.soundsDir.path, sound.path)),
+                        shortcut != null && _hotkeys.failures.containsKey(libraryKey(_library.path, sound.path)),
                     isPlaying: isPlaying,
                     progress: _audio.progress,
                     onTap: () => unawaited(_apply(isPlaying ? const StopAction() : PlayAction(sound.path))),

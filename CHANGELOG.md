@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- **Settings → Change folder…** picks another folder for the sounds library, and can move the current categories, sounds, covers and shortcuts into it. **Use the default folder** switches back to the `Soundpad` folder in Music.
+
 ## [0.1.0] - 2026-12-07
 
 ### Added
