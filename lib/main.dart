@@ -2,7 +2,9 @@
 library;
 
 import 'dart:developer' as developer;
+import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -10,22 +12,15 @@ import 'src/app.dart';
 import 'src/audio.dart';
 import 'src/folders.dart';
 import 'src/hotkeys.dart';
+import 'src/logs.dart';
 import 'src/preferences.dart';
 
-Future<void> main() async {
-  Logger.root.level = Level.INFO;
-  Logger.root.onRecord.listen(
-    (record) => developer.log(
-      record.message,
-      time: record.time,
-      level: record.level.value,
-      name: record.loggerName,
-      error: record.error,
-      stackTrace: record.stackTrace,
-    ),
-  );
+final Logger _log = Logger('main');
 
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await _startLogging();
+
   final preferences = await Preferences.load();
   final audio = await AudioEngine.start(outputDevice: preferences.outputDevice, monitoring: preferences.monitoring);
 
@@ -33,4 +28,32 @@ Future<void> main() async {
   final hotkeys = await SystemHotkeys.start();
 
   runApp(SoundpadApp(preferences: preferences, soundsDir: soundsDir, audio: audio, hotkeys: hotkeys));
+}
+
+/// Sends every log record to `dart:developer` and to the log file, and logs the errors nothing else caught.
+Future<void> _startLogging() async {
+  Logger.root.level = Level.INFO;
+  final directory = logDirectory(Platform.environment, Platform.operatingSystem);
+  final file = directory == null ? null : await LogFile.open(directory);
+  Logger.root.onRecord.listen((record) {
+    developer.log(
+      record.message,
+      time: record.time,
+      level: record.level.value,
+      name: record.loggerName,
+      error: record.error,
+      stackTrace: record.stackTrace,
+    );
+    file?.write(record);
+  });
+  if (file != null) _log.info('Logging to ${file.path}');
+
+  FlutterError.onError = (details) {
+    FlutterError.presentError(details);
+    _log.severe('Unhandled error in ${details.library ?? 'Flutter'}', details.exception, details.stack);
+  };
+  PlatformDispatcher.instance.onError = (error, stack) {
+    _log.severe('Unhandled error', error, stack);
+    return true;
+  };
 }

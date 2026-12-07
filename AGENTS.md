@@ -72,7 +72,7 @@ assets/icon/       # soundpad.svg: the app icon source, rendered by `task icons`
 slang.yaml         # slang settings: locales/*.i18n.json → lib/src/strings*.g.dart (generated, committed)
 locales/           # <language>-<COUNTRY>.i18n.json per language (en-US, pt-BR); en-US is the base and fallback
 lib/
-├── main.dart      # Bootstrap: logging, audio output, saved preferences, sounds folder, runApp
+├── main.dart      # Bootstrap: logging (log file, unhandled errors), audio output, saved preferences, sounds folder, runApp
 └── src/
     ├── app.dart         # SoundpadApp (applies the settings) and HomePage: sync, PadActions, in-app shortcuts, pad menu and dialogs
     ├── audio.dart       # AudioEngine: libmpv output and monitor, one track at a time, volume/mute, position ticks
@@ -80,6 +80,7 @@ lib/
     ├── folders.dart     # Default sounds folder (XDG music directory) and opening a folder in the file manager
     ├── hotkeys.dart     # Shortcut model, shortcuts.yml reading/writing, HotkeyBindings (system registration)
     ├── i18n.dart        # Shipped locales, their texts (context.t), native names, OS language matching
+    ├── logs.dart        # The log file: its folder per system, record format, appending through an IOSink
     ├── model.dart       # Pure data: SoundItem, CategoryTab (value equality)
     ├── pad.dart         # Custom-painted widgets: SoundPad, Marquee, CategoryRow
     ├── panels.dart      # Sidebar, SearchBox, VolumeControls, EmptyState, StatusBar, NowPlayingBar
@@ -139,7 +140,7 @@ windows/ linux/ macos/  # Platform runners (window title and size live here); wi
   - No `!` on values that come from user input, disk I/O or the audio backend; handle `null` instead. Never swallow errors silently: catch, log, and surface if the user should know.
   - Errors the user should know about (failed delete, failed folder creation) go to `_statusError` as a `StatusError` subclass, shown in the dismissible bottom status bar, **and** to the log.
   - Fire-and-forget futures are wrapped in `unawaited(..)` (`unawaited_futures` is on) and must handle their own errors.
-- **Logging**: use `package:logging` with one `Logger` per library (`Logger('scanner')`), forwarded to `dart:developer` `log` in `main`. Never use `print` / `debugPrint`.
+- **Logging**: use `package:logging` with one `Logger` per library (`Logger('scanner')`), forwarded in `main` to `dart:developer` `log` and to the log file (`logs`: `soundpad.log` in `%LOCALAPPDATA%\Soundpad\logs`, `~/Library/Logs/Soundpad` or `$XDG_STATE_HOME/soundpad`, set aside as `soundpad.1.log` past 1 MB), since `dart:developer` logs go nowhere in release builds. `main` also logs what `FlutterError.onError` and `PlatformDispatcher.onError` receive. Never use `print` / `debugPrint`.
 
 ### 4.2 UI & Layout Rules
 
