@@ -12,7 +12,9 @@ import 'dart:io';
 import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
 
-import 'model.dart';
+import '../domain/models/category_tab.dart';
+import '../domain/models/names.dart';
+import '../domain/models/sound_item.dart';
 
 final Logger _log = Logger('scanner');
 

@@ -13,10 +13,11 @@ import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
+import '../domain/models/names.dart';
+import '../domain/models/shortcut.dart';
 import 'covers.dart';
 import 'hotkeys.dart';
 import 'i18n.dart';
-import 'rename.dart';
 import 'scanner.dart';
 import 'theme.dart';
 

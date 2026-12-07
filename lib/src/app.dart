@@ -10,13 +10,16 @@ import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
+import '../domain/models/category_tab.dart';
+import '../domain/models/names.dart';
+import '../domain/models/shortcut.dart';
+import '../domain/models/sound_item.dart';
 import 'audio.dart';
 import 'covers.dart';
 import 'dialogs.dart';
 import 'hotkeys.dart';
 import 'i18n.dart';
 import 'io.dart';
-import 'model.dart';
 import 'pad.dart';
 import 'panels.dart';
 import 'preferences.dart';

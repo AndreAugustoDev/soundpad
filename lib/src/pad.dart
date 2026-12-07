@@ -8,8 +8,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../domain/models/sound_item.dart';
 import 'audio.dart';
-import 'model.dart';
 import 'theme.dart';
 import 'ui.dart';
 

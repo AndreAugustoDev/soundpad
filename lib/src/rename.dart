@@ -1,7 +1,6 @@
-/// Renaming a sound: checking the new name and moving the audio file together with its covers.
+/// Renaming a sound: moving the audio file together with its covers.
 ///
-/// Names are checked against the strictest of the three systems (Windows), so a library renamed on one
-/// computer still opens on another.
+/// The new name is checked first with `isValidSoundName` (domain/models/names.dart).
 library;
 
 import 'dart:io';
@@ -9,30 +8,11 @@ import 'dart:io';
 import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
 
+import '../domain/models/names.dart';
 import 'io.dart';
 import 'scanner.dart';
 
 final Logger _log = Logger('rename');
-
-/// Characters no file name may hold on Windows, besides control characters.
-const String forbiddenNameCharacters = r'\/:*?"<>|';
-
-/// Device names Windows reserves, with or without an extension.
-final RegExp _reservedName = RegExp(r'^(con|prn|aux|nul|com[1-9]|lpt[1-9])$', caseSensitive: false);
-
-/// Whether [name] can be a sound's new name (its file name without the extension).
-///
-/// It must not be blank, hold [forbiddenNameCharacters] or control characters, end with a dot or a space, be a
-/// reserved device name such as `CON`, or be longer than 200 characters.
-bool isValidSoundName(String name) {
-  if (name.trim().isEmpty || name.length > 200) return false;
-  if (name.endsWith('.') || name.endsWith(' ')) return false;
-  if (_reservedName.hasMatch(name)) return false;
-  for (final unit in name.codeUnits) {
-    if (unit < 0x20 || forbiddenNameCharacters.codeUnits.contains(unit)) return false;
-  }
-  return true;
-}
 
 /// Why a sound could not be renamed.
 enum RenameProblem {

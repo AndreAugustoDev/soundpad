@@ -1,67 +1,10 @@
-/// Domain models representing audio entities and the categories that group them.
+/// Name rules shared by sorting, search and renaming: folding, natural order and valid file names.
+///
+/// Names are checked against the strictest of the three systems (Windows), so a library renamed on one
+/// computer still opens on another.
 ///
 /// Pure data: this library must not import Flutter, audio or I/O packages.
 library;
-
-/// An individual audio track located on the local filesystem.
-final class SoundItem {
-  /// Creates a sound with its display [name], audio [path] and optional cover [imagePath].
-  const SoundItem({required this.name, required this.path, this.imagePath});
-
-  /// Display name derived from the file stem.
-  final String name;
-
-  /// Absolute path to the audio file.
-  final String path;
-
-  /// Absolute path to the cover image paired with this track, if any.
-  final String? imagePath;
-
-  @override
-  bool operator ==(Object other) =>
-      other is SoundItem && other.name == name && other.path == path && other.imagePath == imagePath;
-
-  @override
-  int get hashCode => Object.hash(name, path, imagePath);
-
-  @override
-  String toString() => 'SoundItem($name, $path, cover: $imagePath)';
-}
-
-/// [CategoryTab.name] of the root category: the sounds placed directly in the library folder.
-const String rootCategoryName = '';
-
-/// A soundboard category mapped to a directory on disk: a subdirectory of the library, or the library itself.
-final class CategoryTab {
-  /// Creates a category named [name] holding [sounds].
-  const CategoryTab({required this.name, required this.sounds});
-
-  /// Directory name serving as the category label, or [rootCategoryName] for the library folder itself.
-  final String name;
-
-  /// Whether this category holds the sounds placed directly in the library folder rather than in a subdirectory.
-  bool get isRoot => name == rootCategoryName;
-
-  /// Audio files discovered in this category's directory, sorted by name.
-  final List<SoundItem> sounds;
-
-  @override
-  bool operator ==(Object other) {
-    if (other is! CategoryTab || other.name != name || other.sounds.length != sounds.length) {
-      return false;
-    }
-    for (var i = 0; i < sounds.length; i++) {
-      if (other.sounds[i] != sounds[i]) return false;
-    }
-    return true;
-  }
-
-  @override
-  int get hashCode => Object.hash(name, Object.hashAll(sounds));
-
-  @override
-  String toString() => 'CategoryTab($name, ${sounds.length} sounds)';
-}
 
 /// Plain letters and the Latin letters with diacritics that fold to them.
 const Map<String, String> _diacritics = {
@@ -143,11 +86,22 @@ int compareNames(String a, String b) {
   return byRest != 0 ? byRest : a.compareTo(b);
 }
 
-/// Returns `true` when both libraries hold the same categories in the same order.
-bool sameLibrary(List<CategoryTab> a, List<CategoryTab> b) {
-  if (a.length != b.length) return false;
-  for (var i = 0; i < a.length; i++) {
-    if (a[i] != b[i]) return false;
+/// Characters no file name may hold on Windows, besides control characters.
+const String forbiddenNameCharacters = r'\/:*?"<>|';
+
+/// Device names Windows reserves, with or without an extension.
+final RegExp _reservedName = RegExp(r'^(con|prn|aux|nul|com[1-9]|lpt[1-9])$', caseSensitive: false);
+
+/// Whether [name] can be a sound's new name (its file name without the extension).
+///
+/// It must not be blank, hold [forbiddenNameCharacters] or control characters, end with a dot or a space, be a
+/// reserved device name such as `CON`, or be longer than 200 characters.
+bool isValidSoundName(String name) {
+  if (name.trim().isEmpty || name.length > 200) return false;
+  if (name.endsWith('.') || name.endsWith(' ')) return false;
+  if (_reservedName.hasMatch(name)) return false;
+  for (final unit in name.codeUnits) {
+    if (unit < 0x20 || forbiddenNameCharacters.codeUnits.contains(unit)) return false;
   }
   return true;
 }
