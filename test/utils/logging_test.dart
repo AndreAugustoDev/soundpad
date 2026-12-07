@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
-import 'package:soundpad/src/logs.dart';
+import 'package:soundpad/utils/logging.dart';
 
 void main() {
   final root = p.rootPrefix(p.current);

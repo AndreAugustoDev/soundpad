@@ -9,7 +9,7 @@ import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
 
 import '../domain/models/names.dart';
-import 'io.dart';
+import '../utils/io.dart';
 import 'scanner.dart';
 
 final Logger _log = Logger('rename');

@@ -12,9 +12,9 @@ import 'src/app.dart';
 import 'src/audio.dart';
 import 'src/folders.dart';
 import 'src/hotkeys.dart';
-import 'src/logs.dart';
 import 'src/preferences.dart';
 import 'src/theme.dart';
+import 'utils/logging.dart';
 
 final Logger _log = Logger('main');
 

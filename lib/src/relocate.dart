@@ -10,7 +10,7 @@ import 'dart:io';
 import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
 
-import 'io.dart';
+import '../utils/io.dart';
 
 final Logger _log = Logger('relocate');
 
