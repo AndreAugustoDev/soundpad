@@ -27,7 +27,7 @@ Future<void> main() async {
 
   WidgetsFlutterBinding.ensureInitialized();
   final preferences = await Preferences.load();
-  final audio = await AudioEngine.start(outputDevice: preferences.outputDevice);
+  final audio = await AudioEngine.start(outputDevice: preferences.outputDevice, monitoring: preferences.monitoring);
 
   final soundsDir = await defaultSoundsDir();
   final hotkeys = await SystemHotkeys.start();

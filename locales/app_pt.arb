@@ -22,6 +22,8 @@
   "settingsOutputDevice": "Saída",
   "settingsOutputSystemDefault": "Padrão do sistema",
   "settingsOutputHint": "Para tocar em chamadas e jogos como microfone, escolha um cabo virtual como o “CABLE Input” do VB-CABLE e use o “CABLE Output” dele como microfone lá.",
+  "settingsMonitor": "Ouvir aqui",
+  "settingsMonitorHint": "Com outra saída escolhida, os sons também tocam no dispositivo padrão do sistema, para você ouvir o que vai para o cabo sem ativar “Escutar este dispositivo”.",
   "settingsLanguage": "Idioma",
   "settingsLibrary": "Biblioteca",
   "settingsSoundsFolder": "Pasta de sons",

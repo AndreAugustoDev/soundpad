@@ -37,6 +37,26 @@ void main() {
       expect(settings.themeMode, ThemeMode.dark);
       expect(settings.locale, const Locale('pt'));
     });
+
+    test('monitoring is on by default and switches on the engine', () {
+      expect(Preferences.none().monitoring, isTrue);
+      final audio = AudioEngine.disabled();
+      final settings = SettingsController(
+        preferences: Preferences.none(),
+        locale: const Locale('en'),
+        themeMode: ThemeMode.system,
+        audio: audio,
+      );
+      var notified = 0;
+      settings.addListener(() => notified++);
+      expect(settings.monitoring, isTrue);
+
+      settings.setMonitoring(true);
+      expect(notified, 0);
+      settings.setMonitoring(false);
+      expect(audio.monitoring, isFalse);
+      expect(notified, 1);
+    });
   });
 
   testWidgets('the page edits the theme and language and closes on Esc', (tester) async {
@@ -75,17 +95,21 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
     expect(find.text('Settings'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text(folder.path), 200, scrollable: find.byType(Scrollable).first);
     expect(find.text(folder.path), findsOneWidget);
 
+    await tester.scrollUntilVisible(find.text('Dark'), -200, scrollable: find.byType(Scrollable).first);
     await tester.tap(find.text('Dark'));
     await tester.pumpAndSettle();
     expect(settings.themeMode, ThemeMode.dark);
     expect(Theme.of(tester.element(find.byType(SettingsPage))).brightness, Brightness.dark);
 
     // The open page follows the language change at once.
+    await tester.scrollUntilVisible(find.text('Português'), 200, scrollable: find.byType(Scrollable).first);
     await tester.tap(find.text('Português'));
     await tester.pumpAndSettle();
     expect(settings.locale, const Locale('pt'));
+    await tester.scrollUntilVisible(find.text('Configurações'), -200, scrollable: find.byType(Scrollable).first);
     expect(find.text('Configurações'), findsOneWidget);
     expect(find.text('Escuro'), findsOneWidget);
 
@@ -124,7 +148,7 @@ void main() {
     );
 
     // Below the fold of a 640-pixel window.
-    await tester.ensureVisible(find.text('Open folder'));
+    await tester.scrollUntilVisible(find.text('Open folder'), 200, scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Open folder'));
     await tester.pump();
@@ -132,6 +156,8 @@ void main() {
     expect(find.textContaining('Could not open'), findsNothing);
 
     fail = true;
+    await tester.ensureVisible(find.text('Open folder'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Open folder'));
     await tester.pump();
     expect(find.text('Could not open the folder: not found'), findsOneWidget);

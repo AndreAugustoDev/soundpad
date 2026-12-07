@@ -67,6 +67,16 @@ class SettingsController extends ChangeNotifier {
   /// Names of the connected output devices, read again on every call.
   List<String> outputDevices() => _audio.outputDevices();
 
+  /// Whether sounds also play on the system's default device while another output device is chosen.
+  bool get monitoring => _audio.monitoring;
+
+  /// Turns [monitoring] on or off and saves it.
+  void setMonitoring(bool monitoring) {
+    if (monitoring == _audio.monitoring) return;
+    _audio.setMonitoring(monitoring);
+    _changed();
+  }
+
   /// Plays through the device called [name], or the system default when it is `null`, and saves the choice.
   ///
   /// Throws an [AudioDeviceException] when the switch fails; the saved choice is then left as it was.
@@ -93,7 +103,14 @@ class SettingsController extends ChangeNotifier {
   void _changed() {
     notifyListeners();
     // Preferences.save logs its own failures: an unsaved preference only matters at the next start.
-    unawaited(_preferences.save(locale: _locale, themeMode: _themeMode, outputDevice: _savedOutputDevice));
+    unawaited(
+      _preferences.save(
+        locale: _locale,
+        themeMode: _themeMode,
+        outputDevice: _savedOutputDevice,
+        monitoring: _audio.monitoring,
+      ),
+    );
   }
 }
 
@@ -161,6 +178,10 @@ class SettingsPage extends StatelessWidget {
                       _Field(
                         label: l10n.settingsOutputDevice,
                         child: _OutputPicker(settings: settings),
+                      ),
+                      _Field(
+                        label: l10n.settingsMonitor,
+                        child: _MonitorSwitch(settings: settings),
                       ),
                     ],
                   ),
@@ -269,6 +290,34 @@ class _OutputPickerState extends State<_OutputPicker> {
           const SizedBox(height: 6),
           Text(l10n.errorsOutputDeviceFailed(error), style: TextStyle(fontSize: 12, color: palette.danger)),
         ],
+      ],
+    );
+  }
+}
+
+/// Whether sounds also play on the default device, with a hint on when that applies.
+class _MonitorSwitch extends StatelessWidget {
+  const _MonitorSwitch({required this.settings});
+
+  final SettingsController settings;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Palette.of(context);
+    final l10n = AppLocalizations.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Switch(
+            value: settings.monitoring,
+            onChanged: settings.setMonitoring,
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(l10n.settingsMonitorHint, style: TextStyle(fontSize: 12, color: palette.textMuted)),
       ],
     );
   }

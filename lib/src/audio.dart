@@ -1,16 +1,20 @@
-/// Audio engine on SoLoud (`flutter_soloud`): playback lifecycle, volume, mute and position.
+/// Audio engine on libmpv (`media_kit`): playback lifecycle, volume, mute, position, the output device, and the
+/// monitor player that repeats each sound on the default device while another device is chosen.
 library;
 
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter_soloud/flutter_soloud.dart';
 import 'package:logging/logging.dart';
+import 'package:media_kit/media_kit.dart';
 
 final Logger _log = Logger('audio');
 
 /// How often listeners hear about the playback position while a track plays (~20 Hz).
 const Duration playbackTick = Duration(milliseconds: 50);
+
+/// How long [AudioEngine.start] waits for mpv to list the output devices before it gives up on the saved one.
+const Duration deviceListTimeout = Duration(seconds: 2);
 
 /// Elapsed time and, when the decoder knows it, total length of the active track.
 typedef PlaybackPosition = ({Duration elapsed, Duration? total});
@@ -29,64 +33,93 @@ final class AudioDeviceException implements Exception {
 
 /// Owns the audio output and the active track: one track plays at a time.
 ///
-/// Notifies listeners when a track starts or stops and when volume or mute change. The playback position is
-/// published separately through [progress], every [playbackTick] while a track plays, so only progress
-/// widgets rebuild at that rate.
+/// Notifies listeners when a track starts or stops and when volume, mute, the output device or [monitoring]
+/// change. The playback position is published separately through [progress], every [playbackTick] while a track
+/// plays, so only progress widgets rebuild at that rate.
+///
+/// Two mpv players do the work: the output plays on the chosen device and, while that is not the system default
+/// and [monitoring] is on, the monitor plays the same sound on the default device, so the user hears what goes
+/// into, say, a virtual cable.
 class AudioEngine extends ChangeNotifier {
-  AudioEngine._(this._soloud, double initialVolume, this._outputDevice) : _volume = initialVolume.clamp(0.0, 1.0);
+  AudioEngine._(this._output, this._monitor, double initialVolume, {this._monitoring = true})
+    : _volume = initialVolume.clamp(0.0, 1.0) {
+    final output = _output;
+    if (output == null) return;
+    _subscriptions.addAll([
+      output.stream.completed.listen((completed) {
+        if (completed) _onFinished();
+      }),
+      output.stream.error.listen((error) {
+        _log.warning('The output failed to play $_currentPath: $error');
+        _onFinished();
+      }),
+      if (_monitor case final monitor?)
+        monitor.stream.error.listen((error) => _log.warning('The monitor failed to play $_currentPath: $error')),
+    ]);
+  }
 
   /// Creates an engine without audio output: nothing plays, everything else works. For tests and previews.
-  AudioEngine.disabled({double initialVolume = 0.8}) : this._(null, initialVolume, null);
+  AudioEngine.disabled({double initialVolume = 0.8, bool monitoring = true})
+    : this._(null, null, initialVolume, monitoring: monitoring);
 
   /// Starts the audio output and creates the engine with a normalized [initialVolume] in `0.0..1.0`.
   ///
-  /// Plays through the device named [outputDevice], or the system default when it is `null` or not connected.
-  /// When the output cannot start, the failure is logged and the engine is disabled, as [AudioEngine.disabled].
-  static Future<AudioEngine> start({double initialVolume = 0.8, String? outputDevice}) async {
-    final soloud = SoLoud.instance;
-    PlaybackDevice? device;
-    if (outputDevice != null) {
-      device = _findDevice(soloud, outputDevice);
-      if (device == null) _log.warning('Output device "$outputDevice" is not connected; using the system default');
-    }
+  /// Plays through the device named [outputDevice], or the system default when it is `null` or not connected, and
+  /// also on the default device when [monitoring]. When libmpv cannot load or start, the failure is logged and the
+  /// engine is disabled, as [AudioEngine.disabled].
+  static Future<AudioEngine> start({double initialVolume = 0.8, String? outputDevice, bool monitoring = true}) async {
+    final Player output;
+    final Player monitor;
     try {
-      await soloud.init(device: device);
+      MediaKit.ensureInitialized();
+      output = await _createPlayer();
+      monitor = await _createPlayer();
     } on Object catch (err, stack) {
       _log.severe('Failed to start the audio output; playback is disabled', err, stack);
-      return AudioEngine.disabled(initialVolume: initialVolume);
+      return AudioEngine.disabled(initialVolume: initialVolume, monitoring: monitoring);
     }
-    return AudioEngine._(soloud, initialVolume, device?.name).._applyVolume();
-  }
-
-  /// The connected output device called [name], or `null` when there is none or they cannot be listed.
-  static PlaybackDevice? _findDevice(SoLoud soloud, String name) {
-    try {
-      for (final device in soloud.listPlaybackDevices()) {
-        if (device.name == name) return device;
+    final engine = AudioEngine._(output, monitor, initialVolume, monitoring: monitoring);
+    if (outputDevice != null) {
+      try {
+        await engine._waitForDevices();
+        await engine.setOutputDevice(outputDevice);
+      } on AudioDeviceException catch (err) {
+        _log.warning('Output device "$outputDevice" is not available (${err.detail}); using the system default');
       }
-    } on Object catch (err, stack) {
-      _log.warning('Failed to list the output devices', err, stack);
     }
-    return null;
+    engine._applyVolume();
+    return engine;
   }
 
-  final SoLoud? _soloud;
+  /// A player tuned for short local sounds: no video and no cache.
+  static Future<Player> _createPlayer() async {
+    final player = Player(configuration: const PlayerConfiguration(title: 'Soundpad', pitch: false));
+    final native = player.platform;
+    if (native is NativePlayer) {
+      for (final MapEntry(:key, :value) in const {
+        'vid': 'no',
+        'cache': 'no',
+        'cache-on-disk': 'no',
+        'audio-client-name': 'Soundpad',
+      }.entries) {
+        await native.setProperty(key, value);
+      }
+    }
+    return player;
+  }
+
+  final Player? _output;
+  final Player? _monitor;
+  final List<StreamSubscription<Object>> _subscriptions = [];
 
   /// Name of the device the engine plays through; `null` for the system default.
   String? _outputDevice;
+
+  bool _monitoring;
   Timer? _ticker;
   String? _currentPath;
   double _volume;
   bool _muted = false;
-
-  /// The loaded file of the active track, its playing voice and its length.
-  AudioSource? _source;
-  SoundHandle? _handle;
-  Duration? _length;
-  StreamSubscription<void>? _finished;
-
-  /// Incremented by every [play] and [stop], so a file that finishes loading after either is dropped.
-  int _generation = 0;
 
   /// Path of the track currently playing, if any.
   String? get currentPath => _currentPath;
@@ -103,37 +136,82 @@ class AudioEngine extends ChangeNotifier {
   /// Name of the output device in use, or `null` while following the system default.
   String? get outputDevice => _outputDevice;
 
-  /// Names of the connected output devices, read from the system on every call; empty without audio output.
+  /// Whether sounds also play on the system's default device while another output device is chosen.
+  bool get monitoring => _monitoring;
+
+  /// Whether the sound playing now is repeated on the default device: [monitoring] is on and another output
+  /// device is chosen.
+  bool get _monitorActive => _monitoring && _outputDevice != null;
+
+  /// Turns [monitoring] on or off. Turning it off silences the default device at once; turning it on takes effect
+  /// from the next sound.
+  void setMonitoring(bool monitoring) {
+    if (monitoring == _monitoring) return;
+    _monitoring = monitoring;
+    if (!_monitorActive) _stopMonitor();
+    notifyListeners();
+  }
+
+  /// Names of the connected output devices, as mpv describes them; empty without audio output.
+  ///
+  /// mpv may list a device once per audio driver (on Linux, PipeWire, PulseAudio and ALSA): only the devices of the
+  /// driver it lists first, the one it uses, are kept.
   List<String> outputDevices() {
-    final soloud = _soloud;
-    if (soloud == null) return const [];
+    final devices = _devices();
+    return [for (final device in devices) device.description.isEmpty ? device.name : device.description];
+  }
+
+  List<AudioDevice> _devices() {
+    final output = _output;
+    if (output == null) return const [];
+    final devices = [
+      for (final device in output.state.audioDevices)
+        if (device.name != AudioDevice.auto().name) device,
+    ];
+    if (devices.isEmpty) return devices;
+    final driver = _driverOf(devices.first);
+    return [
+      for (final device in devices)
+        if (_driverOf(device) == driver) device,
+    ];
+  }
+
+  static String _driverOf(AudioDevice device) => device.name.split('/').first;
+
+  /// Waits until mpv has listed the output devices, which it does shortly after the player starts.
+  Future<void> _waitForDevices() async {
+    final output = _output;
+    if (output == null || _devices().isNotEmpty) return;
     try {
-      return [for (final device in soloud.listPlaybackDevices()) device.name];
-    } on Object catch (err, stack) {
-      _log.warning('Failed to list the output devices', err, stack);
-      return const [];
+      await output.stream.audioDevices
+          .firstWhere((devices) => devices.any((d) => d.name != AudioDevice.auto().name))
+          .timeout(deviceListTimeout);
+    } on TimeoutException {
+      _log.warning('mpv listed no output devices within $deviceListTimeout');
     }
   }
 
   /// Plays through the device called [name] from now on, or the system default when it is `null`. The playing
   /// track carries on.
   ///
-  /// Throws an [AudioDeviceException] when there is no audio output, the device is gone or it fails to start.
+  /// Throws an [AudioDeviceException] when there is no audio output, the device is gone or it fails to switch.
   Future<void> setOutputDevice(String? name) async {
-    final soloud = _soloud;
-    if (soloud == null) throw const AudioDeviceException('no audio output');
-    PlaybackDevice? device;
+    final output = _output;
+    if (output == null) throw const AudioDeviceException('no audio output');
+    var device = AudioDevice.auto();
     if (name != null) {
-      device = _findDevice(soloud, name);
-      if (device == null) throw AudioDeviceException('"$name" is not connected');
+      final match = _devices().where((d) => d.description == name || d.name == name).firstOrNull;
+      if (match == null) throw AudioDeviceException('"$name" is not connected');
+      device = match;
     }
     try {
-      await soloud.changeDevice(newDevice: device);
-    } on SoLoudException catch (err, stack) {
+      await output.setAudioDevice(device);
+    } on Object catch (err, stack) {
       _log.severe('Failed to switch the output to ${name ?? 'the system default'}', err, stack);
-      throw AudioDeviceException(err.message ?? err.description);
+      throw AudioDeviceException('$err');
     }
     _outputDevice = name;
+    if (!_monitorActive) _stopMonitor();
     _log.info('Playing through ${name ?? 'the system default'}');
     notifyListeners();
   }
@@ -145,42 +223,32 @@ class AudioEngine extends ChangeNotifier {
 
   /// Plays the file at [path], replacing whatever is playing.
   Future<void> play(String path) async {
-    final soloud = _soloud;
-    if (soloud == null) {
+    final output = _output;
+    if (output == null) {
       _log.warning('Audio output is not available');
       return;
     }
-    final generation = ++_generation;
-    await _release();
     _currentPath = path;
     _startTicker();
     notifyListeners();
+    final media = Media(path);
+    final monitor = _monitor;
     try {
-      // Streamed from disk: playback starts without decoding the whole file first.
-      final source = await soloud.loadFile(path, mode: LoadMode.disk);
-      if (generation != _generation) {
-        await soloud.disposeSource(source);
-        return;
-      }
-      _source = source;
-      final length = soloud.getLength(source);
-      _length = length > Duration.zero ? length : null;
-      _finished = source.allInstancesFinished.listen((_) => _onFinished(generation));
-      _handle = soloud.play(source);
+      // Each player runs its calls in order, so a later stop() still wins over this open().
+      await Future.wait([
+        output.open(media),
+        if (monitor != null) _monitorActive ? monitor.open(media) : monitor.stop(),
+      ]);
       _log.info('Started playback of $path');
     } on Object catch (err, stack) {
       _log.severe('Failed to play $path', err, stack);
-      if (generation == _generation) {
-        _clear();
-        await _release();
-      }
+      if (_currentPath == path) await stop();
     }
   }
 
   /// Stops playback immediately.
   Future<void> stop() async {
     if (_currentPath == null) return;
-    _generation++;
     _clear();
     await _release();
   }
@@ -197,37 +265,29 @@ class AudioEngine extends ChangeNotifier {
     _applyVolume();
   }
 
-  double get _effectiveVolume => _muted ? 0 : _volume;
-
   void _applyVolume() {
     notifyListeners();
-    final soloud = _soloud;
-    if (soloud == null) return;
-    try {
-      soloud.setGlobalVolume(_effectiveVolume);
-    } on Object catch (err, stack) {
-      _log.warning('Failed to set the volume', err, stack);
+    // mpv's volume is a percentage.
+    final percent = _muted ? 0.0 : _volume * 100;
+    for (final player in [?_output, ?_monitor]) {
+      unawaited(
+        player.setVolume(percent).catchError((Object err, StackTrace stack) {
+          _log.warning('Failed to set the volume', err, stack);
+        }),
+      );
     }
   }
 
-  /// Reads the position of the playing voice.
+  /// Reads the position of the output player.
   PlaybackPosition? _readPosition() {
-    if (_currentPath == null) return null;
-    final soloud = _soloud;
-    final handle = _handle;
-    var elapsed = Duration.zero;
-    if (soloud != null && handle != null) {
-      try {
-        if (soloud.getIsValidVoiceHandle(handle)) elapsed = soloud.getPosition(handle);
-      } on Object catch (err, stack) {
-        _log.warning('Failed to read the playback position', err, stack);
-      }
-    }
-    return (elapsed: elapsed, total: _length);
+    final output = _output;
+    if (_currentPath == null || output == null) return null;
+    final total = output.state.duration;
+    return (elapsed: output.state.position, total: total > Duration.zero ? total : null);
   }
 
-  void _onFinished(int generation) {
-    if (generation != _generation || _currentPath == null) return;
+  void _onFinished() {
+    if (_currentPath == null) return;
     _log.fine('Playback finished; reverting to the stopped state');
     _clear();
     unawaited(_release());
@@ -242,20 +302,22 @@ class AudioEngine extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Stops the active voice and frees its source.
+  /// Stops both players, which closes the file.
   Future<void> _release() async {
-    final soloud = _soloud;
-    final source = _source;
-    unawaited(_finished?.cancel());
-    _finished = null;
-    _source = null;
-    _handle = null;
-    _length = null;
-    if (soloud == null || source == null) return;
+    await Future.wait([
+      for (final player in [?_output, ?_monitor]) _stopPlayer(player),
+    ]);
+  }
+
+  void _stopMonitor() {
+    if (_monitor case final monitor?) unawaited(_stopPlayer(monitor));
+  }
+
+  Future<void> _stopPlayer(Player player) async {
     try {
-      await soloud.disposeSource(source);
+      await player.stop();
     } on Object catch (err, stack) {
-      _log.warning('Failed to release the audio source', err, stack);
+      _log.warning('Failed to stop a player', err, stack);
     }
   }
 
@@ -267,9 +329,16 @@ class AudioEngine extends ChangeNotifier {
   @override
   void dispose() {
     _ticker?.cancel();
-    unawaited(_finished?.cancel());
-    // Frees every source and closes the output device.
-    _soloud?.deinit();
+    for (final subscription in _subscriptions) {
+      unawaited(subscription.cancel());
+    }
+    for (final player in [?_output, ?_monitor]) {
+      unawaited(
+        player.dispose().catchError((Object err, StackTrace stack) {
+          _log.warning('Failed to close a player', err, stack);
+        }),
+      );
+    }
     _progress.dispose();
     super.dispose();
   }

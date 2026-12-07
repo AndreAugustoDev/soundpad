@@ -9,14 +9,14 @@ This guide is for building Soundpad from source and working on its code. For wha
 - **Linux**: the usual Flutter desktop packages, e.g. on Debian / Ubuntu:
 
   ```bash
-  sudo apt-get install clang cmake ninja-build pkg-config libgtk-3-dev libx11-dev libxi-dev
+  sudo apt-get install clang cmake ninja-build pkg-config libgtk-3-dev libx11-dev libxi-dev libmpv-dev
   ```
 
-  The X11 and XInput files are for the system-wide shortcuts ([nativeapi](https://pub.dev/packages/nativeapi)), whose native code is built with the app.
+  The X11 and XInput files are for the system-wide shortcuts ([nativeapi](https://pub.dev/packages/nativeapi)), whose native code is built with the app; libmpv plays the audio ([media_kit](https://pub.dev/packages/media_kit)) and has to be installed where the app runs (`libmpv2`).
 
 - **macOS**: Xcode and CocoaPods.
 
-`flutter doctor` tells you what is missing. The first build compiles the audio engine of [flutter_soloud](https://pub.dev/packages/flutter_soloud) and takes a few minutes; no audio library has to be installed.
+`flutter doctor` tells you what is missing. On Windows and macOS the first build downloads an audio-only libmpv for [media_kit](https://pub.dev/packages/media_kit) and bundles it, so no audio library has to be installed there.
 
 Optionally, install [Task](https://taskfile.dev/installation/) (`winget install Task.Task`, `brew install go-task`, or your distribution's package) for the shortcuts in `Taskfile.yml`:
 
@@ -116,7 +116,7 @@ test/               # Unit and widget tests
 windows/ linux/ macos/   # Platform runners (window title and size)
 ```
 
-Architecture, verified API notes for Flutter 3.50 and the packages in use (flutter_soloud, nativeapi and others), and code rules are in [AGENTS.md](AGENTS.md).
+Architecture, verified API notes for Flutter 3.50 and the packages in use (media_kit, nativeapi and others), and code rules are in [AGENTS.md](AGENTS.md).
 
 ## Commits
 

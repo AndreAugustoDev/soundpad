@@ -1,4 +1,5 @@
-/// Saved preferences: the interface language, the theme and the audio output device, nothing else.
+/// Saved preferences: the interface language, the theme, the audio output device and whether to monitor it,
+/// nothing else.
 library;
 
 import 'package:logging/logging.dart';
@@ -16,6 +17,9 @@ const String themeKey = 'theme';
 /// Storage key of the chosen output device's name; absent for the system default.
 const String outputDeviceKey = 'outputDevice';
 
+/// Storage key of whether sounds also play on the default device while another one is chosen; absent for on.
+const String monitorKey = 'monitor';
+
 /// The stored name of a theme mode. See [parseThemeMode].
 String themeModeName(ThemeMode mode) => switch (mode) {
   ThemeMode.dark => 'dark',
@@ -31,7 +35,7 @@ ThemeMode? parseThemeMode(String? name) => switch (name) {
   _ => null,
 };
 
-/// Reads and writes the saved language, theme and output device.
+/// Reads and writes the saved language, theme, output device and monitoring.
 ///
 /// Works without storage too: when the platform store cannot be opened, nothing is remembered and a
 /// warning is logged.
@@ -47,7 +51,9 @@ class Preferences {
   static Future<Preferences> load() async {
     try {
       final store = await SharedPreferencesWithCache.create(
-        cacheOptions: const SharedPreferencesWithCacheOptions(allowList: {languageKey, themeKey, outputDeviceKey}),
+        cacheOptions: const SharedPreferencesWithCacheOptions(
+          allowList: {languageKey, themeKey, outputDeviceKey, monitorKey},
+        ),
       );
       return Preferences._(store);
     } on Object catch (err, stack) {
@@ -65,8 +71,16 @@ class Preferences {
   /// The saved output device's name, if one was chosen over the system default.
   String? get outputDevice => _store?.getString(outputDeviceKey);
 
+  /// Whether sounds also play on the default device while another output device is chosen; on unless turned off.
+  bool get monitoring => _store?.getBool(monitorKey) ?? true;
+
   /// Saves every preference; a `null` [outputDevice] stands for the system default.
-  Future<void> save({required Locale locale, required ThemeMode themeMode, required String? outputDevice}) async {
+  Future<void> save({
+    required Locale locale,
+    required ThemeMode themeMode,
+    required String? outputDevice,
+    required bool monitoring,
+  }) async {
     final store = _store;
     if (store == null) return;
     try {
@@ -77,6 +91,7 @@ class Preferences {
       } else {
         await store.setString(outputDeviceKey, outputDevice);
       }
+      await store.setBool(monitorKey, monitoring);
     } on Object catch (err, stack) {
       _log.warning('Failed to save preferences', err, stack);
     }

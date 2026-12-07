@@ -11,13 +11,13 @@ A simple soundboard for your desktop (Windows, Linux and macOS). Put your audio 
 - **Find any sound fast** with search across every category.
 - **See what's playing**, with the elapsed and total time.
 - **Volume and mute** controls. Unmuting brings back your previous volume.
-- **Pick the audio output**, including a virtual cable, to play sounds into calls and games as if they came from a microphone.
+- **Pick the audio output**, including a virtual cable, to play sounds into calls and games as if they came from a microphone. You still hear them: while another output is chosen, Soundpad also plays them on your speakers or headphones (**Settings → Audio → Hear it here**), with no need for the system's “Listen to this device”.
 - **Light and dark themes**, or follow your system's. Soundpad remembers your choice.
 - **English and Portuguese.** Soundpad starts in your system's language and can be switched in **Settings**. The language you pick is kept for next time.
 
 ## Getting started
 
-No downloads are published yet, so Soundpad has to be built from source; see [Building and contributing](CONTRIBUTING.md). On Windows, the build can be packed as an installer (`soundpad-<version>-windows-x64-setup.exe`) or a portable zip (`soundpad-<version>-windows-x64-portable.zip`, extract it anywhere and run `soundpad.exe`).
+No downloads are published yet, so Soundpad has to be built from source; see [Building and contributing](CONTRIBUTING.md). On Windows, the build can be packed as an installer (`soundpad-<version>-windows-x64-setup.exe`) or a portable zip (`soundpad-<version>-windows-x64-portable.zip`, extract it anywhere and run `soundpad.exe`). On Linux, Soundpad plays audio through the system's libmpv (`libmpv2` on Debian and Ubuntu).
 
 The first time it opens, Soundpad creates an empty `Soundpad` folder inside your **Music** folder (on Linux, the music folder set in `~/.config/user-dirs.dirs`, or `$XDG_MUSIC_DIR`). Open it from **Settings → Open folder** and fill it like this:
 
@@ -63,7 +63,7 @@ Soundpad/
 | Add a shortcut   | Right-click its pad, choose **Set shortcut…** and press the keys. Pressing them in any app plays the sound, or stops it if it is playing. A shortcut shown struck through on the pad is taken by another app. |
 | Delete a sound   | Right-click its pad and choose **Delete file…**. You'll be asked to confirm. |
 | Open settings    | Click **Settings** at the bottom of the sidebar, or press `Ctrl+,` (`⌘,`).  |
-| Play into a mic  | Install a virtual cable such as VB-CABLE, pick **CABLE Input** in **Settings → Audio**, and choose **CABLE Output** as the microphone in your call or game. |
+| Play into a mic  | Install a virtual cable such as VB-CABLE, pick **CABLE Input** in **Settings → Audio**, and choose **CABLE Output** as the microphone in your call or game. You hear the sounds on your default device too, unless you turn off **Hear it here**. |
 | Change the theme | In **Settings**, pick System, Light or Dark.                                 |
 | Mute             | Click 🔊 / 🔇 next to the volume slider.                                       |
 
