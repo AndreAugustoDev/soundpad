@@ -12,6 +12,7 @@ import 'dart:typed_data';
 import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
 
+import 'io.dart';
 import 'scanner.dart';
 
 final Logger _log = Logger('covers');
@@ -136,7 +137,7 @@ Future<String> setCoverFromFile(String audioPath, String imagePath) async {
     bytes = await file.readAsBytes();
   } on FileSystemException catch (err) {
     _log.warning('Failed to read cover image $imagePath', err);
-    throw CoverException(CoverProblem.file, err.osError?.message ?? err.message);
+    throw CoverException(CoverProblem.file, err.detail);
   }
   return _save(audioPath, bytes);
 }
@@ -210,7 +211,7 @@ Future<String> _save(String audioPath, Uint8List bytes) async {
   } on FileSystemException catch (err) {
     _log.warning('Failed to save cover $target', err);
     await _deleteQuietly(temporary);
-    throw CoverException(CoverProblem.file, err.osError?.message ?? err.message);
+    throw CoverException(CoverProblem.file, err.detail);
   }
   _log.info('Saved cover $target');
   return target;

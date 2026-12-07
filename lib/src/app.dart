@@ -15,6 +15,7 @@ import 'covers.dart';
 import 'dialogs.dart';
 import 'hotkeys.dart';
 import 'i18n.dart';
+import 'io.dart';
 import 'model.dart';
 import 'pad.dart';
 import 'panels.dart';
@@ -333,7 +334,7 @@ class _HomePageState extends State<HomePage> {
       if (!await dir.exists()) await dir.create(recursive: true);
     } on FileSystemException catch (err) {
       _log.severe('Failed to create sounds directory ${dir.path}', err);
-      if (mounted) setState(() => _statusError = CreateFolderError(dir.path, err.osError?.message ?? err.message));
+      if (mounted) setState(() => _statusError = CreateFolderError(dir.path, err.detail));
     }
     await _syncLibrary();
     if (mounted) _startPolling();
@@ -511,10 +512,7 @@ class _HomePageState extends State<HomePage> {
       await _hotkeys.bind(path, shortcut);
     } on FileSystemException catch (err) {
       _log.severe('Failed to save the shortcuts', err);
-      final file = p.join(widget.soundsDir.path, shortcutsFileName);
-      if (mounted) {
-        setState(() => _statusError = ShortcutError(file, ShortcutProblem.save, err.osError?.message ?? err.message));
-      }
+      _showShortcutsSaveError(err);
       return;
     }
     if (shortcut == null) return;
@@ -523,6 +521,13 @@ class _HomePageState extends State<HomePage> {
       final keys = shortcut.label(defaultTargetPlatform);
       setState(() => _statusError = ShortcutError(path, ShortcutProblem.unavailable, failure, keys: keys));
     }
+  }
+
+  /// Shows in the status bar that the shortcuts file could not be written, as [err] says.
+  void _showShortcutsSaveError(FileSystemException err) {
+    if (!mounted) return;
+    final file = p.join(widget.soundsDir.path, shortcutsFileName);
+    setState(() => _statusError = ShortcutError(file, ShortcutProblem.save, err.detail));
   }
 
   /// Renames the sound at [path] to [name], stopping it first if it is playing, then shows the result.
@@ -543,10 +548,7 @@ class _HomePageState extends State<HomePage> {
         await _hotkeys.move(path, renamed);
       } on FileSystemException catch (err) {
         _log.severe('Renamed $path but failed to save its shortcut', err);
-        final file = p.join(widget.soundsDir.path, shortcutsFileName);
-        if (mounted) {
-          setState(() => _statusError = ShortcutError(file, ShortcutProblem.save, err.osError?.message ?? err.message));
-        }
+        _showShortcutsSaveError(err);
       }
     }
     await _syncLibrary();
@@ -585,7 +587,7 @@ class _HomePageState extends State<HomePage> {
       if (_hotkeys.shortcutOf(path) != null) await _bindShortcut(path, null);
     } on FileSystemException catch (err) {
       _log.severe('Failed to delete sound file $path', err);
-      if (mounted) setState(() => _statusError = DeleteError(path, err.osError?.message ?? err.message));
+      if (mounted) setState(() => _statusError = DeleteError(path, err.detail));
     }
     await _syncLibrary();
   }

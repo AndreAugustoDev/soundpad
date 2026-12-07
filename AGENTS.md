@@ -81,6 +81,7 @@ lib/
     ├── folders.dart     # Default sounds folder (XDG music directory) and opening a folder in the file manager
     ├── hotkeys.dart     # Shortcut model, shortcuts.yml reading/writing, HotkeyBindings (system registration)
     ├── i18n.dart        # Shipped locales, their texts (context.t), native names, OS language matching
+    ├── io.dart          # FileSystemException.detail: the system's description of a failure, for the user
     ├── logs.dart        # The log file: its folder per system, record format, appending through an IOSink
     ├── model.dart       # Pure data: SoundItem, CategoryTab (value equality)
     ├── pad.dart         # Custom-painted widgets: SoundPad, Marquee, CategoryRow

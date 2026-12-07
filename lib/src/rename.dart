@@ -9,6 +9,7 @@ import 'dart:io';
 import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
 
+import 'io.dart';
 import 'scanner.dart';
 
 final Logger _log = Logger('rename');
@@ -82,14 +83,14 @@ Future<String> renameSound(String audioPath, String newName) async {
     await File(audioPath).rename(target);
   } on FileSystemException catch (err) {
     _log.warning('Failed to rename $audioPath to $target', err);
-    throw RenameException(RenameProblem.file, err.osError?.message ?? err.message);
+    throw RenameException(RenameProblem.file, err.detail);
   }
   _log.info('Renamed $audioPath to $target');
   try {
     await _renameCovers(Directory(coversDirOf(audioPath)), oldName, newName);
   } on FileSystemException catch (err) {
     _log.warning('Renamed the sound but not all of its covers in ${coversDirOf(audioPath)}', err);
-    throw RenameException(RenameProblem.file, err.osError?.message ?? err.message, target);
+    throw RenameException(RenameProblem.file, err.detail, target);
   }
   return target;
 }
