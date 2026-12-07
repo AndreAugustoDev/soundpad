@@ -169,6 +169,19 @@ void main() {
       expect(registrar.registered, hasLength(3));
     });
 
+    test('registers each shortcut under its library path', () async {
+      await bindings.bind(sound('memes/horn.mp3'), ctrlAltK);
+      expect(registrar.registered.keys, ['memes/horn.mp3']);
+    });
+
+    test('a pass still queued when disposed registers nothing', () async {
+      final bound = bindings.bind(sound('memes/horn.mp3'), ctrlAltK);
+      bindings.dispose();
+      await bound;
+      await pumpEventQueue();
+      expect(registrar.registered, isEmpty);
+    });
+
     test('pausing turns every shortcut off until resumed', () async {
       await bindings.bind(sound('memes/horn.mp3'), ctrlAltK);
       await bindings.pause();

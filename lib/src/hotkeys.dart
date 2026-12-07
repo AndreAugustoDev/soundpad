@@ -261,7 +261,7 @@ String _quote(String name) => '"${name.replaceAll(r'\', r'\\').replaceAll('"', r
 
 /// Registers shortcuts with the operating system, so they fire whichever app has the focus.
 abstract interface class HotkeyRegistrar {
-  /// Registers [shortcut] under [id], calling [onPressed] each time it is pressed.
+  /// Registers [shortcut] under [id], the sound's library path, calling [onPressed] each time it is pressed.
   ///
   /// Throws a [HotkeyUnavailableException] when the system refuses it, for instance because another app owns it.
   Future<void> register(String id, Shortcut shortcut, VoidCallback onPressed);
@@ -413,6 +413,10 @@ class HotkeyBindings extends ChangeNotifier {
 
   bool _paused = false;
 
+  /// Set by [dispose]: nothing is registered or notified afterwards, even by a pass still queued or a read still
+  /// under way.
+  bool _disposed = false;
+
   /// Serializes registrations, so a slow one never overlaps the next.
   Future<void> _queue = Future.value();
 
@@ -459,7 +463,7 @@ class HotkeyBindings extends ChangeNotifier {
       _log.warning('Failed to read ${_file.path}', err);
       return;
     }
-    if (contents == _lastContents) return;
+    if (_disposed || contents == _lastContents) return;
     _lastContents = contents;
     _bindings = contents == null
         ? const {}
@@ -525,6 +529,7 @@ class HotkeyBindings extends ChangeNotifier {
       });
 
   Future<void> _registerAllNow() async {
+    if (_disposed) return;
     final failures = <String, String>{};
     try {
       await _registrar.unregisterAll();
@@ -533,8 +538,9 @@ class HotkeyBindings extends ChangeNotifier {
     }
     if (!_paused) {
       for (final MapEntry(key: path, value: shortcut) in _bindings.entries) {
+        if (_disposed) return;
         try {
-          await _registrar.register('soundpad:$path', shortcut, () => onPressed(path));
+          await _registrar.register(path, shortcut, () => onPressed(path));
         } on HotkeyUnavailableException catch (err) {
           _log.warning('Shortcut ${shortcut.text} for $path is unavailable: ${err.detail}');
           failures[path] = err.detail;
@@ -545,7 +551,7 @@ class HotkeyBindings extends ChangeNotifier {
         }
       }
     }
-    if (!mapEquals(failures, _failures)) {
+    if (!_disposed && !mapEquals(failures, _failures)) {
       _failures = failures;
       notifyListeners();
     }
@@ -553,7 +559,13 @@ class HotkeyBindings extends ChangeNotifier {
 
   @override
   void dispose() {
-    unawaited(_registrar.unregisterAll().catchError((Object err) => _log.warning('Failed to unregister', err)));
+    _disposed = true;
+    // After the passes already queued, so none of them registers a shortcut again.
+    unawaited(
+      _queue
+          .then((_) => _registrar.unregisterAll())
+          .catchError((Object err) => _log.warning('Failed to unregister', err)),
+    );
     super.dispose();
   }
 }
