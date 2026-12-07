@@ -55,6 +55,12 @@ tasks:
       # although it runs the AOT code in app.so.
       - rm -f build/flutter_assets/kernel_blob.bin
       - flutter build {{.TARGET}} --release --obfuscate --split-debug-info=build/symbols --tree-shake-icons
+      # media_kit declares hls.js (366 KB) as an asset for its web player only. The macOS bundle is left as built:
+      # Xcode signs it, and removing a file would break the signature.
+      - cmd: rm -rf {{.WINDOWS_RELEASE}}/data/flutter_assets/packages/media_kit
+        if: '[ "{{.TARGET}}" = "windows" ]'
+      - cmd: rm -rf {{.LINUX_RELEASE}}/data/flutter_assets/packages/media_kit
+        if: '[ "{{.TARGET}}" = "linux" ]'
 
   package:
     desc: Release for this system, packed for download in build/dist (Windows needs Inno Setup's iscc on the PATH)

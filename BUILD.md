@@ -26,7 +26,7 @@ Optionally, install [Task](https://taskfile.dev/installation/) (`winget install 
 | `task dev` | Runs the app in debug mode with hot reload on this system (`task dev TARGET=linux` to pick one) |
 | `task check` | Regenerates the translations, then formatting check, `flutter analyze` and `flutter test` |
 | `task i18n` | Generates `lib/src/strings*.g.dart` from `locales/` with slang |
-| `task release` | Optimized, obfuscated release build for this system (`task release TARGET=linux` to pick one). The debug symbols go to `build/symbols`, outside the bundle; keep them for each shipped version to decode crash stack traces with `flutter symbolize` |
+| `task release` | Optimized, obfuscated release build for this system (`task release TARGET=linux` to pick one). The debug symbols go to `build/symbols`, outside the bundle; keep them for each shipped version to decode crash stack traces with `flutter symbolize`. On Windows and Linux it also drops media_kit's `hls.js` (366 KB), an asset only its web player uses; the macOS bundle keeps it, since Xcode signs the bundle during the build |
 | `task package` | `task release` for this system, then its downloads in `build/dist` (see [Packaging](#packaging)) |
 | `task icons` | Renders `assets/icon/soundpad.svg` to the icon PNGs, then makes the Windows and macOS icons with [icons_launcher](https://pub.dev/packages/icons_launcher); needs [Inkscape](https://inkscape.org). To change only the PNGs, run `dart run icons_launcher:create` |
 | `task clean` | `flutter clean`, then `flutter pub get` |
