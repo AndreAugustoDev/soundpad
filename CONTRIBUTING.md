@@ -87,6 +87,27 @@ Commits follow Conventional Commits with a leading [gitmoji](https://gitmoji.dev
 
 Do not commit anything from `sounds/`: it holds local, third-party audio and is ignored by git.
 
+## Changelog
+
+[`CHANGELOG.md`](CHANGELOG.md) follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A commit that changes what users see (a `feat`, a `fix`, a breaking change) adds a line under `## [Unreleased]`, in the same commit, in the section of its kind: **Added**, **Changed**, **Deprecated**, **Removed**, **Fixed** or **Security**. Write it for users, not as the commit message: what they can now do or what no longer goes wrong. Refactors, tests, docs and build changes stay out of it.
+
+## Versioning
+
+Soundpad follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The version is the `version` in `pubspec.yaml`, as `MAJOR.MINOR.PATCH`, and releases are tagged `vMAJOR.MINOR.PATCH`. For an app, the "public API" is what users rely on between versions:
+
+- **MAJOR**: a user has to act or loses something on upgrade: the sounds library, `covers` folders or `shortcuts.yml` change layout or format, saved settings are dropped, or a system stops being supported.
+- **MINOR**: new features, with everything from before still working.
+- **PATCH**: fixes only.
+
+While the version is `0.x`, breaking changes bump MINOR instead, as SemVer allows before `1.0.0`. Pre-releases take a suffix such as `1.0.0-beta.1`. `test/changelog_test.dart` checks the version and the changelog's form.
+
+## Releasing
+
+1. In `CHANGELOG.md`, rename `## [Unreleased]` to `## [1.2.0] - YYYY-MM-DD` with today's date, add an empty `## [Unreleased]` above it, and update the links at the bottom: `[Unreleased]` compares the new tag with `HEAD`, and `[1.2.0]` points at the release (or compares it with the previous tag).
+2. Set `version: 1.2.0` in `pubspec.yaml`.
+3. Run `task check` and `task notes` (it prints the section that becomes the release notes), then commit both files as `🔖 chore(release): 1.2.0`.
+4. Tag and push: `git tag v1.2.0`, then `git push origin main v1.2.0`. The [Release workflow](.github/workflows/release.yml) builds every system and drafts the GitHub release; review it and publish it there.
+
 ## License
 
 Soundpad is licensed under either of [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option.

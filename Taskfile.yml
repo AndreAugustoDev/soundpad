@@ -126,6 +126,23 @@ tasks:
       # ditto keeps the bundle's symlinks, permissions and extended attributes, which zip would lose.
       - ditto -c -k --keepParent {{.MACOS_APP}} {{.ZIP}}
 
+  notes:
+    desc: Print the CHANGELOG.md section of a version, for its release notes (VERSION=1.2.0, default the pubspec one)
+    silent: true
+    cmds:
+      # From the version's heading to the next heading or the link references at the bottom; fails when missing.
+      - |
+        notes=$(awk -v heading='## [{{.VERSION}}]' '
+          index($0, heading) == 1 { found = 1; next }
+          found && (/^## \[/ || /^\[[^]]+\]: /) { exit }
+          found { print }
+        ' CHANGELOG.md)
+        if [ -z "$(printf '%s' "$notes" | tr -d '[:space:]')" ]; then
+          echo "CHANGELOG.md has no section for {{.VERSION}}" >&2
+          exit 1
+        fi
+        printf '%s\n' "$notes"
+
   icons:
     desc: Render assets/icon/soundpad.svg, then make the Windows and macOS icons with icons_launcher (needs Inkscape)
     vars:

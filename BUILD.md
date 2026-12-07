@@ -28,6 +28,7 @@ Optionally, install [Task](https://taskfile.dev/installation/) (`winget install 
 | `task i18n` | Generates `lib/src/strings*.g.dart` from `locales/` with slang |
 | `task release` | Optimized, obfuscated release build for this system (`task release TARGET=linux` to pick one). The debug symbols go to `build/symbols`, outside the bundle; keep them for each shipped version to decode crash stack traces with `flutter symbolize`. On Windows and Linux it also drops media_kit's `hls.js` (366 KB), an asset only its web player uses; the macOS bundle keeps it, since Xcode signs the bundle during the build |
 | `task package` | `task release` for this system, then its downloads in `build/dist` (see [Packaging](#packaging)) |
+| `task notes` | Prints the [changelog](CHANGELOG.md) section of the pubspec version (`task notes VERSION=1.2.0` for another), which becomes the release notes; fails when there is none |
 | `task icons` | Renders `assets/icon/soundpad.svg` to the icon PNGs, then makes the Windows and macOS icons with [icons_launcher](https://pub.dev/packages/icons_launcher); needs [Inkscape](https://inkscape.org). To change only the PNGs, run `dart run icons_launcher:create` |
 | `task clean` | `flutter clean`, then `flutter pub get` |
 
@@ -54,7 +55,7 @@ Wherever it is installed or extracted, the app keeps its library in a `Soundpad`
 The [Release workflow](.github/workflows/release.yml) runs `task check`, then `task package` on Windows, Linux (Ubuntu 24.04, x64) and macOS runners, with the Flutter version pinned in it:
 
 - **By hand**, from **Actions › Release › Run workflow** on any branch: the packages and each system's `build/symbols` come out as artifacts of the run.
-- **On a version tag**, e.g. `git tag v0.2.0 && git push origin v0.2.0`: the same, plus a **draft** GitHub release with the packages and generated notes, to review and publish on GitHub. The tag has to match the `version` in `pubspec.yaml`, or the run fails before building.
+- **On a version tag**, e.g. `git tag v0.2.0 && git push origin v0.2.0`: the same, plus a **draft** GitHub release with the packages and the version's section of [`CHANGELOG.md`](CHANGELOG.md) as notes (`task notes` prints it), to review and publish on GitHub. The tag has to match the `version` in `pubspec.yaml` and the changelog has to have that version, or the run fails before building. The steps are in [Releasing](CONTRIBUTING.md#releasing).
 
 Keep the symbols artifacts of every published version: they expire with the run (90 days by default).
 

@@ -2,7 +2,8 @@
 #
 # - Run by hand (Actions › Release › Run workflow) to get the packages as workflow artifacts, from any branch.
 # - Pushing a version tag (`git tag v0.2.0 && git push origin v0.2.0`) also creates a draft GitHub release with
-#   them; the tag must match the `version` in pubspec.yaml. Review the draft and publish it on GitHub.
+#   them and the version's CHANGELOG.md section as notes; the tag must match the `version` in pubspec.yaml and
+#   the changelog must have that section. Review the draft and publish it on GitHub.
 name: Release
 
 on:
@@ -46,6 +47,10 @@ jobs:
       - uses: go-task/setup-task@v2
         with:
           version: 3.x
+
+      - name: Check the changelog has the version
+        if: github.ref_type == 'tag'
+        run: task notes
 
       - run: task check
 
@@ -109,6 +114,14 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+
+      - uses: go-task/setup-task@v2
+        with:
+          version: 3.x
+
+      - run: task notes > "$RUNNER_TEMP/notes.md"
+
       - uses: actions/download-artifact@v8
         with:
           pattern: soundpad-*
@@ -120,4 +133,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: >
           gh release create "$GITHUB_REF_NAME" dist/*
-          --repo "$GITHUB_REPOSITORY" --draft --verify-tag --generate-notes --title "Soundpad ${GITHUB_REF_NAME#v}"
+          --repo "$GITHUB_REPOSITORY" --draft --verify-tag --notes-file "$RUNNER_TEMP/notes.md"
+          --title "Soundpad ${GITHUB_REF_NAME#v}"
