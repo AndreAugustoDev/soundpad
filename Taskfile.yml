@@ -11,6 +11,10 @@ vars:
   # The version without its build number (1.2.0+3 → 1.2.0), as Windows' file version wants it.
   VERSION: '{{(.PUBSPEC | fromYaml).version | toString | splitList "+" | first}}'
   WINDOWS_RELEASE: build/windows/x64/runner/Release
+  # Flutter's name for this CPU, which names the Linux build folder: Go calls x64 "amd64".
+  LINUX_ARCH: '{{if eq ARCH "arm64"}}arm64{{else}}x64{{end}}'
+  LINUX_RELEASE: build/linux/{{.LINUX_ARCH}}/release/bundle
+  MACOS_APP: build/macos/Build/Products/Release/soundpad.app
   DIST: build/dist
 
 tasks:
@@ -53,15 +57,22 @@ tasks:
       - flutter build {{.TARGET}} --release --obfuscate --split-debug-info=build/symbols --tree-shake-icons
 
   package:
-    desc: Windows release as a setup installer and a portable zip in build/dist (needs Inno Setup's iscc on the PATH)
-    platforms: [windows]
+    desc: Release for this system, packed for download in build/dist (Windows needs Inno Setup's iscc on the PATH)
     cmds:
       - task: release
-        vars: { TARGET: windows }
-      - task: package:zip
-      - task: package:installer
+      # Each packing task runs only on its own system and is skipped on the others.
+      - task: package:windows
+      - task: package:linux
+      - task: package:macos
 
-  package:zip:
+  package:windows:
+    desc: Pack the last Windows release into a portable zip and a setup installer in build/dist (needs Inno Setup's iscc)
+    platforms: [windows]
+    cmds:
+      - task: package:windows:portable
+      - task: package:windows:installer
+
+  package:windows:portable:
     desc: Pack the last Windows release into a portable zip in build/dist, with a Soundpad folder inside
     platforms: [windows]
     vars:
@@ -76,11 +87,36 @@ tasks:
       - '"$SYSTEMROOT/System32/tar.exe" -a -c -f {{.ZIP}} -C {{.DIST}} Soundpad'
       - rm -rf {{.STAGE}}
 
-  package:installer:
+  package:windows:installer:
     desc: Make the Windows setup installer from the last Windows release in build/dist (needs Inno Setup's iscc)
     platforms: [windows]
     cmds:
       - iscc /Q /DAppVersion={{.VERSION}} "/DSourceDir={{.ROOT_DIR}}/{{.WINDOWS_RELEASE}}" "/DOutputDir={{.ROOT_DIR}}/{{.DIST}}" windows/installer/soundpad.iss
+
+  package:linux:
+    desc: Pack the last Linux release into an xz tarball in build/dist, with a Soundpad folder inside
+    platforms: [linux]
+    vars:
+      STAGE: '{{.DIST}}/Soundpad'
+      TARBALL: '{{.DIST}}/soundpad-{{.VERSION}}-linux-{{.LINUX_ARCH}}.tar.xz'
+    cmds:
+      - rm -rf {{.STAGE}} {{.TARBALL}}
+      - mkdir -p {{.STAGE}}
+      - cp -r {{.LINUX_RELEASE}}/. {{.STAGE}}
+      - cp LICENSE-MIT LICENSE-APACHE {{.STAGE}}
+      - tar -cJf {{.TARBALL}} -C {{.DIST}} Soundpad
+      - rm -rf {{.STAGE}}
+
+  package:macos:
+    desc: Pack the last macOS release (soundpad.app) into a zip in build/dist
+    platforms: [darwin]
+    vars:
+      ZIP: '{{.DIST}}/soundpad-{{.VERSION}}-macos.zip'
+    cmds:
+      - rm -f {{.ZIP}}
+      - mkdir -p {{.DIST}}
+      # ditto keeps the bundle's symlinks, permissions and extended attributes, which zip would lose.
+      - ditto -c -k --keepParent {{.MACOS_APP}} {{.ZIP}}
 
   icons:
     desc: Render assets/icon/soundpad.svg, then make the Windows and macOS icons with icons_launcher (needs Inkscape)

@@ -27,7 +27,7 @@ Optionally, install [Task](https://taskfile.dev/installation/) (`winget install 
 | `task check` | Regenerates the translations, then formatting check, `flutter analyze` and `flutter test` |
 | `task i18n` | Generates `lib/src/strings*.g.dart` from `locales/` with slang |
 | `task release` | Optimized, obfuscated release build for this system (`task release TARGET=linux` to pick one). The debug symbols go to `build/symbols`, outside the bundle; keep them for each shipped version to decode crash stack traces with `flutter symbolize` |
-| `task package` | Windows only: `task release`, then a setup installer and a portable zip in `build/dist` (`task package:installer` and `task package:zip` repack the last release). The installer needs [Inno Setup](https://jrsoftware.org/isinfo.php) 6.3 or newer, with `iscc` on the `PATH` (`winget install JRSoftware.InnoSetup`, then add its folder) |
+| `task package` | `task release` for this system, then its downloads in `build/dist` (see [Packaging](#packaging)) |
 | `task icons` | Renders `assets/icon/soundpad.svg` to the icon PNGs, then makes the Windows and macOS icons with [icons_launcher](https://pub.dev/packages/icons_launcher); needs [Inkscape](https://inkscape.org). To change only the PNGs, run `dart run icons_launcher:create` |
 | `task clean` | `flutter clean`, then `flutter pub get` |
 
@@ -43,9 +43,29 @@ flutter build windows          # release build
 
 The release build goes to `build/windows/x64/runner/Release/` (`build/linux/x64/release/bundle/` on Linux, `build/macos/Build/Products/Release/` on macOS); ship the whole folder.
 
-## Packaging for Windows
+## Packaging
 
-`task package` makes the two downloads of a Windows release in `build/dist`, named after the `version` in `pubspec.yaml`:
+`task package` makes the release for the system it runs on (Flutter does not cross-compile desktop apps) and packs it in `build/dist`, named after the `version` in `pubspec.yaml` without the build number. Keep `build/symbols` for each shipped version. Each system's packing task also repacks the last release on its own, without building it again.
+
+Wherever it is installed or extracted, the app keeps its library in a `Soundpad` folder inside the XDG music directory (`$XDG_MUSIC_DIR`, then `user-dirs.dirs`, then `~/Music`) and creates it if it is missing, and its settings in the user profile, so none of the packages below need write access to their own folder.
+
+### Windows
+
+On Windows, `task package` makes two downloads:
 
 - `soundpad-<version>-windows-x64-setup.exe`: an installer made by Inno Setup from [`windows/installer/soundpad.iss`](windows/installer/soundpad.iss), in English or Portuguese. It installs for the current user without administrator rights (or for all users, if chosen), adds a Start menu entry and optionally a desktop one, and registers an uninstaller. Keep its `AppId`: upgrades and the uninstaller find the app by it.
-- `soundpad-<version>-windows-x64-portable.zip`: a `Soundpad` folder to extract anywhere and run `soundpad.exe` from. Settings still go to the user profile (`%APPDATA%`), and the library to the Music folder, as with the installer. The app keeps its library in a `Soundpad` folder inside the XDG music directory on every system (`$XDG_MUSIC_DIR`, then `user-dirs.dirs`, then `~/Music`) and creates it if it is missing, wherever it is started from.
+- `soundpad-<version>-windows-x64-portable.zip`: a `Soundpad` folder to extract anywhere and run `soundpad.exe` from. Settings still go to the user profile (`%APPDATA%`), as with the installer.
+
+The installer needs [Inno Setup](https://jrsoftware.org/isinfo.php) 6.3 or newer, with `iscc` on the `PATH` (`winget install JRSoftware.InnoSetup`, then add its folder). `task package:windows` makes both from the last release, and `task package:windows:portable` and `task package:windows:installer` make each one.
+
+### Linux
+
+On Linux, `task package` makes `soundpad-<version>-linux-x64.tar.xz` (`arm64` on ARM), and `task package:linux` makes it from the last release. It holds a `Soundpad` folder with the release bundle (the `soundpad` executable, `lib/` and `data/`, which also holds the window icon) and the licenses, to extract anywhere and run `soundpad` from.
+
+The app links the system's libmpv and GTK 3, so the machine that runs it needs them installed (on Debian / Ubuntu, `libmpv2` and `libgtk-3-0`). Build on the oldest distribution you want to support: the bundle only runs where glibc is at least as new as on the build machine.
+
+### macOS
+
+On macOS, `task package` makes `soundpad-<version>-macos.zip`, and `task package:macos` makes it from the last release. It holds `soundpad.app`, with libmpv inside, zipped by `ditto` so that the bundle keeps its symlinks and attributes.
+
+This app is neither signed with a Developer ID nor notarized, so Gatekeeper blocks it on other Macs until the user allows it in **System Settings › Privacy & Security**. To ship it without that warning, sign it in Xcode with a Developer ID certificate (keeping both `.entitlements` files), notarize it with `xcrun notarytool` and staple the ticket with `xcrun stapler`.
