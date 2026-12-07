@@ -74,9 +74,10 @@ locales/           # <language>-<COUNTRY>.i18n.json per language (en-US, pt-BR);
 lib/
 ├── main.dart      # Bootstrap: logging (log file, unhandled errors), preferences, then the audio output, sounds folder and shortcuts at once, runApp
 └── src/
-    ├── app.dart         # SoundpadApp (applies the settings) and HomePage: sync, PadActions, in-app shortcuts, pad menu and dialogs
+    ├── app.dart         # SoundpadApp (applies the settings) and HomePage: sync, PadActions, in-app shortcuts, pad menu
     ├── audio.dart       # AudioEngine: libmpv output and monitor, one track at a time, volume/mute, position ticks
     ├── covers.dart      # Setting a cover from a file or URL: format sniffing, size limit, replacing old covers
+    ├── dialogs.dart     # The pad menu's dialogs: CoverDialog, RenameDialog, ShortcutDialog, DeleteDialog
     ├── folders.dart     # Default sounds folder (XDG music directory) and opening a folder in the file manager
     ├── hotkeys.dart     # Shortcut model, shortcuts.yml reading/writing, HotkeyBindings (system registration)
     ├── i18n.dart        # Shipped locales, their texts (context.t), native names, OS language matching
@@ -111,6 +112,7 @@ windows/ linux/ macos/  # Platform runners (window title and size live here); wi
    - `folders`: resolves the default library folder from the environment and `user-dirs.dirs` (pure `musicDirectory` / `parseMusicDir`, tested without I/O) and opens a folder with `explorer` / `open` / `xdg-open` (`openFolder`, which throws `ProcessException`).
    - `rename`: `isValidSoundName` applies Windows' rules on every system (no `\ / : * ? " < > |`, control characters, trailing dot or space, or reserved names such as `CON`). `renameSound` keeps the extension, allows a change of case only, refuses a name another file has (`RenameProblem.exists`) and renames the sound's covers too, replacing an orphan cover that already had the new name. Failures throw `RenameException`, shown as `RenameError`; its `renamedTo` holds the new path when the audio file moved but a cover did not, so the shortcut still follows the sound.
    - `settings`: `SettingsController` holds the language and theme, switches the output device and monitoring on the engine, and saves all four through `Preferences` on every change; `SettingsPage` is the full-window route that edits them (theme: system / light / dark; audio output, a menu of the connected devices read each time it opens, with its failure shown under it, and the "Hear it here" monitoring switch; language, a menu of the shipped locales, each with its country's flag; the sounds folder, with an Open folder button whose failure shows under it, since the status bar is hidden behind the page). Both the app root and the page listen to the same controller, so an open page follows its own changes.
+   - `dialogs`: the dialogs the pad menu opens (`CoverDialog`, `RenameDialog`, `ShortcutDialog`, `DeleteDialog`). Each pops its answer (a `CoverSource`, a name, `(shortcut: ..)`, `true`) and `HomePage` acts on it.
    - `app`: wires everything together. `SoundpadApp` owns the `SettingsController` and applies it to `MaterialApp`; `HomePage` holds the library, selection, search, status error and the sync timer.
 
 2. **UI Isolate**

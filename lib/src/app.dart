@@ -4,7 +4,6 @@ library;
 import 'dart:async';
 import 'dart:io';
 
-import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:logging/logging.dart';
@@ -13,6 +12,7 @@ import 'package:path/path.dart' as p;
 
 import 'audio.dart';
 import 'covers.dart';
+import 'dialogs.dart';
 import 'hotkeys.dart';
 import 'i18n.dart';
 import 'model.dart';
@@ -461,12 +461,12 @@ class _HomePageState extends State<HomePage> {
       case AskDeleteAction(:final path):
         if (await _confirmDelete(path)) await _deleteSound(path);
       case AskCoverAction(:final path):
-        final source = await showDialog<CoverSource>(context: context, builder: (_) => const _CoverDialog());
+        final source = await showDialog<CoverSource>(context: context, builder: (_) => const CoverDialog());
         if (source != null) await _setCover(path, () => setCover(path, source));
       case AskRenameAction(:final path):
         final name = await showDialog<String>(
           context: context,
-          builder: (_) => _RenameDialog(name: p.basenameWithoutExtension(path), extension: p.extension(path)),
+          builder: (_) => RenameDialog(name: p.basenameWithoutExtension(path), extension: p.extension(path)),
         );
         if (name != null) await _renameSound(path, name);
       case AskShortcutAction(:final path):
@@ -496,7 +496,7 @@ class _HomePageState extends State<HomePage> {
       if (!mounted) return;
       result = await showDialog<({Shortcut? shortcut})>(
         context: context,
-        builder: (_) => _ShortcutDialog(path: path, bindings: _hotkeys),
+        builder: (_) => ShortcutDialog(path: path, bindings: _hotkeys),
       );
     } finally {
       await _hotkeys.resume();
@@ -569,44 +569,12 @@ class _HomePageState extends State<HomePage> {
   }
 
   /// Shows the delete confirmation dialog; `true` when the user confirms.
-  Future<bool> _confirmDelete(String path) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) {
-        final t = context.t;
-        final palette = Palette.of(context);
-        return AlertDialog(
-          title: Text(t.delete.title),
-          content: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 360),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(t.delete.body(fileName: p.basename(path))),
-                const SizedBox(height: 4),
-                Text(t.delete.irreversible, style: TextStyle(color: palette.textMuted)),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(t.delete.cancel)),
-            FilledButton.icon(
-              onPressed: () => Navigator.of(context).pop(true),
-              icon: const Icon(Icons.delete_outline, size: 18),
-              label: Text(t.delete.confirm),
-              style: FilledButton.styleFrom(
-                backgroundColor: palette.danger,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius)),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-    return confirmed ?? false;
-  }
+  Future<bool> _confirmDelete(String path) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (_) => DeleteDialog(path: path),
+      ) ??
+      false;
 
   /// Permanently deletes [path] from disk, stopping it first if it is playing.
   Future<void> _deleteSound(String path) async {
@@ -908,335 +876,6 @@ class _MenuEntry extends StatelessWidget {
           const Spacer(),
           Text(trailing, style: TextStyle(fontSize: 12, color: palette.textMuted)),
         ],
-      ],
-    );
-  }
-}
-
-/// Asks for a cover image: a pasted web address or file path, or a file picked through the folder button.
-/// Pops the [CoverSource], or nothing when cancelled.
-class _CoverDialog extends StatefulWidget {
-  const _CoverDialog();
-
-  @override
-  State<_CoverDialog> createState() => _CoverDialogState();
-}
-
-class _CoverDialogState extends State<_CoverDialog> {
-  final TextEditingController _text = TextEditingController();
-
-  /// Why the file picker failed to open, from the system; unformatted, so it follows language changes.
-  String? _pickerError;
-
-  /// The typed or picked source when it can be used.
-  CoverSource? get _source => parseCoverSource(_text.text);
-
-  @override
-  void initState() {
-    super.initState();
-    _text.addListener(() => setState(() {}));
-  }
-
-  @override
-  void dispose() {
-    _text.dispose();
-    super.dispose();
-  }
-
-  void _submit() {
-    if (_source case final source?) Navigator.of(context).pop(source);
-  }
-
-  /// Shows the system file picker and puts the chosen image's path in the field.
-  Future<void> _browse() async {
-    final t = context.t;
-    setState(() => _pickerError = null);
-    try {
-      final file = await openFile(
-        acceptedTypeGroups: [XTypeGroup(label: t.cover.imageFiles, extensions: supportedImageExtensions.toList())],
-      );
-      if (file != null) _text.text = file.path;
-    } on Object catch (err, stack) {
-      _log.severe('Failed to open the file picker', err, stack);
-      if (mounted) setState(() => _pickerError = '$err');
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.t;
-    final palette = Palette.of(context);
-    final border = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(radius),
-      borderSide: BorderSide(color: palette.border),
-    );
-    return AlertDialog(
-      title: Text(t.cover.title),
-      content: SizedBox(
-        width: 460,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            TextField(
-              controller: _text,
-              autofocus: true,
-              keyboardType: TextInputType.url,
-              onSubmitted: (_) => _submit(),
-              style: TextStyle(fontSize: 14, color: palette.text),
-              decoration: InputDecoration(
-                hintText: t.cover.fieldHint,
-                hintStyle: TextStyle(fontSize: 14, color: palette.textMuted),
-                isDense: true,
-                filled: true,
-                fillColor: palette.surface,
-                border: border,
-                enabledBorder: border,
-                suffixIcon: IconButton(
-                  onPressed: () => unawaited(_browse()),
-                  tooltip: t.cover.browse,
-                  icon: const Icon(Icons.folder_open_outlined, size: 18),
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              t.cover.formatsHint(maxMb: maxCoverBytes ~/ (1024 * 1024)),
-              style: TextStyle(fontSize: 12, color: palette.textMuted),
-            ),
-            if (_pickerError case final error?) ...[
-              const SizedBox(height: 6),
-              Text(
-                t.errors.filePickerFailed(error: error),
-                style: TextStyle(fontSize: 12, color: palette.danger),
-              ),
-            ],
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(t.cover.cancel)),
-        FilledButton(
-          onPressed: _source == null ? null : _submit,
-          style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius))),
-          child: Text(t.cover.confirm),
-        ),
-      ],
-    );
-  }
-}
-
-/// Asks for a sound's new name, without its [extension], which is shown but kept. Pops the name, or nothing
-/// when cancelled or unchanged.
-class _RenameDialog extends StatefulWidget {
-  const _RenameDialog({required this.name, required this.extension});
-
-  /// The current name, selected for replacement.
-  final String name;
-
-  /// The file's extension with its dot, such as `.mp3`.
-  final String extension;
-
-  @override
-  State<_RenameDialog> createState() => _RenameDialogState();
-}
-
-class _RenameDialogState extends State<_RenameDialog> {
-  late final TextEditingController _text = TextEditingController(text: widget.name)
-    ..selection = TextSelection(baseOffset: 0, extentOffset: widget.name.length);
-
-  String get _name => _text.text.trim();
-
-  bool get _valid => isValidSoundName(_name);
-
-  @override
-  void initState() {
-    super.initState();
-    _text.addListener(() => setState(() {}));
-  }
-
-  @override
-  void dispose() {
-    _text.dispose();
-    super.dispose();
-  }
-
-  void _submit() {
-    if (!_valid) return;
-    Navigator.of(context).pop(_name == widget.name ? null : _name);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.t;
-    final palette = Palette.of(context);
-    final border = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(radius),
-      borderSide: BorderSide(color: palette.border),
-    );
-    return AlertDialog(
-      title: Text(t.rename.title),
-      content: SizedBox(
-        width: 420,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            TextField(
-              controller: _text,
-              autofocus: true,
-              onSubmitted: (_) => _submit(),
-              style: TextStyle(fontSize: 14, color: palette.text),
-              decoration: InputDecoration(
-                suffixText: widget.extension,
-                suffixStyle: TextStyle(fontSize: 14, color: palette.textMuted),
-                isDense: true,
-                filled: true,
-                fillColor: palette.surface,
-                border: border,
-                enabledBorder: border,
-              ),
-            ),
-            if (!_valid && _text.text.isNotEmpty) ...[
-              const SizedBox(height: 6),
-              Text(
-                t.rename.invalid(characters: forbiddenNameCharacters.split('').join(' ')),
-                style: TextStyle(fontSize: 12, color: palette.danger),
-              ),
-            ],
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(t.rename.cancel)),
-        FilledButton(
-          onPressed: _valid ? _submit : null,
-          style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius))),
-          child: Text(t.rename.confirm),
-        ),
-      ],
-    );
-  }
-}
-
-/// Records a key combination for the sound at [path]. Pops `(shortcut: ..)` with the new combination, or with
-/// `null` to remove the current one; pops nothing when cancelled.
-class _ShortcutDialog extends StatefulWidget {
-  const _ShortcutDialog({required this.path, required this.bindings});
-
-  /// Audio file the shortcut is for.
-  final String path;
-
-  /// Current bindings, to show the sound's shortcut and the one another sound already uses.
-  final HotkeyBindings bindings;
-
-  @override
-  State<_ShortcutDialog> createState() => _ShortcutDialogState();
-}
-
-class _ShortcutDialogState extends State<_ShortcutDialog> {
-  final FocusNode _focus = FocusNode(debugLabel: 'shortcut');
-  late final Shortcut? _current = widget.bindings.shortcutOf(widget.path);
-  late Shortcut? _recorded = _current;
-
-  @override
-  void dispose() {
-    _focus.dispose();
-    super.dispose();
-  }
-
-  bool get _canSave {
-    final recorded = _recorded;
-    return recorded != null && recorded.isAllowed && recorded != _current;
-  }
-
-  /// Records the combination pressed; `Esc` alone still closes the dialog.
-  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
-    final keyboard = HardwareKeyboard.instance;
-    final pressed = Shortcut.fromKeyEvent(event, keyboard);
-    if (pressed == null) {
-      return event is KeyDownEvent && event.physicalKey != PhysicalKeyboardKey.escape
-          ? KeyEventResult.handled
-          : KeyEventResult.ignored;
-    }
-    if (pressed == const Shortcut('Escape')) return KeyEventResult.ignored;
-    setState(() => _recorded = pressed);
-    return KeyEventResult.handled;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.t;
-    final palette = Palette.of(context);
-    final platform = defaultTargetPlatform;
-    final meta = metaKeyName(platform);
-    final recorded = _recorded;
-    final owner = recorded == null ? null : widget.bindings.ownerOf(recorded);
-    final ownedElsewhere =
-        owner != null && owner.toLowerCase() != libraryKey(widget.bindings.library, widget.path).toLowerCase();
-
-    return AlertDialog(
-      title: Text(t.shortcut.title(name: p.basenameWithoutExtension(widget.path))),
-      content: SizedBox(
-        width: 420,
-        child: Focus(
-          focusNode: _focus,
-          autofocus: true,
-          onKeyEvent: _onKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                height: 56,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: palette.surface,
-                  borderRadius: BorderRadius.circular(radius),
-                  border: Border.all(color: palette.accent),
-                ),
-                child: Text(
-                  recorded?.label(platform) ?? t.shortcut.prompt,
-                  style: recorded == null
-                      ? TextStyle(fontSize: 14, color: palette.textMuted)
-                      : semibold(18, color: palette.text),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                t.shortcut.hint(meta: meta),
-                style: TextStyle(fontSize: 12, color: palette.textMuted),
-              ),
-              if (recorded != null && !recorded.isAllowed) ...[
-                const SizedBox(height: 6),
-                Text(
-                  t.shortcut.needsModifier(meta: meta),
-                  style: TextStyle(fontSize: 12, color: palette.danger),
-                ),
-              ] else if (ownedElsewhere) ...[
-                const SizedBox(height: 6),
-                Text(
-                  t.shortcut.taken(name: p.basenameWithoutExtension(owner)),
-                  style: TextStyle(fontSize: 12, color: palette.warning),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-      actions: [
-        if (_current != null)
-          TextButton(
-            onPressed: () => Navigator.of(context).pop((shortcut: null)),
-            style: TextButton.styleFrom(foregroundColor: palette.danger),
-            child: Text(t.shortcut.remove),
-          ),
-        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(t.shortcut.cancel)),
-        FilledButton(
-          onPressed: _canSave ? () => Navigator.of(context).pop((shortcut: recorded)) : null,
-          style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius))),
-          child: Text(t.shortcut.confirm),
-        ),
       ],
     );
   }
