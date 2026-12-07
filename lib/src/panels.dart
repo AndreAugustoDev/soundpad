@@ -186,46 +186,132 @@ class SearchBox extends StatelessWidget {
   }
 }
 
-/// Mute toggle, volume slider and volume percentage. Listens to [AudioEngine.levels] itself, so dragging the
-/// slider rebuilds these controls and nothing else.
+/// Volume controls of the top bar: a mute toggle, a slider and the percentage for each player that can be heard.
+///
+/// Shows one row for the output while it plays alone, and two stacked rows while the monitor repeats the sound on
+/// the system default ([AudioEngine.monitorActive]): the output's (remote, the chosen device) and the monitor's
+/// (local, what the user hears). Listens to [AudioEngine.levels] and [AudioEngine.monitorLevels] itself, so
+/// dragging a slider rebuilds its row and nothing else.
 class VolumeControls extends StatelessWidget {
   /// Creates the controls of [audio].
   const VolumeControls({super.key, required this.audio});
 
-  /// Engine whose volume is shown and changed.
+  /// Engine whose volumes are shown and changed.
   final AudioEngine audio;
+
+  /// Height of one row while two are stacked, so both fit the search box's height.
+  static const double _denseRowHeight = _searchHeight / 2;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: audio,
+    builder: (context, _) {
+      final t = context.t.topBar;
+      final device = audio.outputDevice;
+      if (device == null || !audio.monitorActive) {
+        return _VolumeRow(
+          levels: audio.levels,
+          onVolume: audio.setVolume,
+          onMuted: audio.setMuted,
+          icon: Icons.volume_up_outlined,
+          muteTooltip: t.mute,
+          unmuteTooltip: t.unmute,
+        );
+      }
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _VolumeRow(
+            levels: audio.levels,
+            onVolume: audio.setVolume,
+            onMuted: audio.setMuted,
+            icon: Icons.cable,
+            muteTooltip: t.muteOutput(device: device),
+            unmuteTooltip: t.unmuteOutput(device: device),
+            label: t.outputVolume(device: device),
+            height: _denseRowHeight,
+          ),
+          _VolumeRow(
+            levels: audio.monitorLevels,
+            onVolume: audio.setMonitorVolume,
+            onMuted: audio.setMonitorMuted,
+            icon: Icons.headphones_outlined,
+            muteTooltip: t.muteMonitor,
+            unmuteTooltip: t.unmuteMonitor,
+            label: t.monitorVolume,
+            height: _denseRowHeight,
+          ),
+        ],
+      );
+    },
+  );
+}
+
+/// Mute toggle, slider and percentage of one player's [levels].
+class _VolumeRow extends StatelessWidget {
+  const _VolumeRow({
+    required this.levels,
+    required this.onVolume,
+    required this.onMuted,
+    required this.icon,
+    required this.muteTooltip,
+    required this.unmuteTooltip,
+    this.label,
+    this.height,
+  });
+
+  final ValueListenable<VolumeLevels> levels;
+  final ValueChanged<double> onVolume;
+  final ValueChanged<bool> onMuted;
+
+  /// Icon of the toggle while sound is on; a crossed-out speaker replaces it while muted or at zero.
+  final IconData icon;
+  final String muteTooltip;
+  final String unmuteTooltip;
+
+  /// Semantic label of the slider, telling the rows apart.
+  final String? label;
+
+  /// Fixed height of a dense row; `null` for the regular size.
+  final double? height;
 
   @override
   Widget build(BuildContext context) =>
-      ValueListenableBuilder(valueListenable: audio.levels, builder: (context, levels, _) => _build(context, levels));
+      ValueListenableBuilder(valueListenable: levels, builder: (context, levels, _) => _build(context, levels));
 
   Widget _build(BuildContext context, VolumeLevels levels) {
     final palette = Palette.of(context);
-    final t = context.t;
     final (:volume, :muted) = levels;
+    final height = this.height;
+    final dense = height != null;
 
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        IconButton(
-          onPressed: () => audio.setMuted(!muted),
-          tooltip: muted ? t.topBar.unmute : t.topBar.mute,
-          iconSize: 18,
-          icon: Icon(muted || volume == 0 ? Icons.volume_off_outlined : Icons.volume_up_outlined),
-        ),
-        SizedBox(
-          width: 90,
-          child: Slider(value: volume, onChanged: muted ? null : audio.setVolume),
-        ),
-        SizedBox(
-          width: 40,
-          child: Text(
-            '${(volume * 100).round()}%',
-            textAlign: TextAlign.right,
-            style: TextStyle(fontSize: 11, color: palette.textMuted),
+    Widget slider = Slider(value: volume, onChanged: muted ? null : onVolume);
+    if (label case final label?) slider = Semantics(label: label, child: slider);
+
+    return SizedBox(
+      height: height,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            onPressed: () => onMuted(!muted),
+            tooltip: muted ? unmuteTooltip : muteTooltip,
+            iconSize: dense ? 14 : 18,
+            padding: dense ? EdgeInsets.zero : null,
+            constraints: dense ? BoxConstraints.tightFor(width: 40, height: height) : null,
+            icon: Icon(muted || volume == 0 ? Icons.volume_off_outlined : icon),
           ),
-        ),
-      ],
+          SizedBox(width: 90, child: slider),
+          SizedBox(
+            width: 40,
+            child: Text(
+              '${(volume * 100).round()}%',
+              textAlign: TextAlign.right,
+              style: TextStyle(fontSize: 11, height: 1, color: palette.textMuted),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

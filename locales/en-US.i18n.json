@@ -9,7 +9,19 @@
     "mute": "Mute",
     "@mute": "Tooltip of the mute toggle while sound is on.",
     "unmute": "Unmute",
-    "@unmute": "Tooltip of the mute toggle while muted."
+    "@unmute": "Tooltip of the mute toggle while muted.",
+    "muteOutput": "Mute {device}",
+    "@muteOutput": "Tooltip of the mute toggle of the chosen output device (such as a virtual cable) while sound is on. {device} is its name.",
+    "unmuteOutput": "Unmute {device}",
+    "@unmuteOutput": "Tooltip of the mute toggle of the chosen output device while muted. {device} is its name.",
+    "outputVolume": "Volume sent to {device}",
+    "@outputVolume": "Accessibility label of the volume slider of the chosen output device, shown while the sound is also heard on the default device. {device} is its name.",
+    "muteMonitor": "Mute what you hear",
+    "@muteMonitor": "Tooltip of the mute toggle of the sound repeated on the default device (what the user hears) while sound is on.",
+    "unmuteMonitor": "Unmute what you hear",
+    "@unmuteMonitor": "Tooltip of the mute toggle of the sound repeated on the default device while muted.",
+    "monitorVolume": "Volume you hear",
+    "@monitorVolume": "Accessibility label of the volume slider of the sound repeated on the default device."
   },
   "sidebar": {
     "categories": "Categories",

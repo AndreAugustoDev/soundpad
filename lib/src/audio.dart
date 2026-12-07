@@ -1,4 +1,4 @@
-/// Audio engine: playback lifecycle, volume, mute, position, the output device, and the monitor player that
+/// Audio engine: playback lifecycle, volume and mute of each player, position, the output device, and the monitor player that
 /// repeats each sound on the default device while another device is chosen. Players run on libmpv (`media_kit`)
 /// behind [OutputPlayer], so tests can stand in for them.
 library;
@@ -21,7 +21,7 @@ const Duration deviceListTimeout = Duration(seconds: 2);
 /// Elapsed time and, when the decoder knows it, total length of the active track.
 typedef PlaybackPosition = ({Duration elapsed, Duration? total});
 
-/// Master volume in `0.0..1.0` and whether output is muted.
+/// Volume of one player in `0.0..1.0` and whether it is muted.
 typedef VolumeLevels = ({double volume, bool muted});
 
 /// An output device: the backend's [id] (`wasapi/{..}` for mpv, with its driver before the slash) and the
@@ -154,18 +154,20 @@ final class MpvPlayer implements OutputPlayer {
 /// Owns the audio output and the active track: one track plays at a time.
 ///
 /// Notifies listeners when a track starts or stops and when the output device or [monitoring] change. Volume and
-/// mute are published separately through [levels], and the playback position through [progress], every
-/// [playbackTick] while a track plays, so the widgets that show them rebuild alone.
+/// mute are published separately through [levels] and [monitorLevels], and the playback position through
+/// [progress], every [playbackTick] while a track plays, so the widgets that show them rebuild alone.
 ///
 /// Two players do the work: the output plays on the chosen device and, while one is chosen and [monitoring] is on,
 /// the monitor plays the same sound on the system default, so the user hears what goes into, say, a virtual
-/// cable.
+/// cable. Each has its own volume and mute: the output's (the remote one, heard by whoever listens to the chosen
+/// device) and the monitor's (the local one, heard by the user).
 class AudioEngine extends ChangeNotifier {
   /// Creates an engine on [output] and [monitor], which it owns and disposes. [start] builds them on libmpv; tests
   /// pass stand-ins.
   @visibleForTesting
   AudioEngine.withPlayers(this._output, this._monitor, {double initialVolume = 0.8, this._monitoring = true})
-    : _levels = ValueNotifier((volume: initialVolume.clamp(0.0, 1.0), muted: false)) {
+    : _levels = ValueNotifier((volume: initialVolume.clamp(0.0, 1.0), muted: false)),
+      _monitorLevels = ValueNotifier((volume: initialVolume.clamp(0.0, 1.0), muted: false)) {
     final output = _output;
     if (output == null) return;
     _subscriptions.addAll([
@@ -177,7 +179,8 @@ class AudioEngine extends ChangeNotifier {
       if (_monitor case final monitor?)
         monitor.failures.listen((error) => _log.warning('The monitor cannot play $_currentPath: $error')),
     ]);
-    _applyVolume();
+    _applyVolume(output, levels.value);
+    if (_monitor case final monitor?) _applyVolume(monitor, monitorLevels.value);
   }
 
   /// Creates an engine without audio output: nothing plays, everything else works. For tests and previews.
@@ -216,6 +219,7 @@ class AudioEngine extends ChangeNotifier {
   final OutputPlayer? _monitor;
   final List<StreamSubscription<Object?>> _subscriptions = [];
   final ValueNotifier<VolumeLevels> _levels;
+  final ValueNotifier<VolumeLevels> _monitorLevels;
 
   /// Name of the device the engine plays through; `null` for the system default.
   String? _outputDevice;
@@ -230,14 +234,23 @@ class AudioEngine extends ChangeNotifier {
   /// Whether a track is playing.
   bool get isPlaying => _currentPath != null;
 
-  /// Volume and mute, notified on their own so that only the controls showing them rebuild.
+  /// Volume and mute of the output player, notified on their own so that only the controls showing them rebuild.
   ValueListenable<VolumeLevels> get levels => _levels;
 
-  /// Master volume in `0.0..1.0`, kept while muted.
+  /// Volume and mute of the monitor player, which repeats the sound on the system default while [monitorActive].
+  ValueListenable<VolumeLevels> get monitorLevels => _monitorLevels;
+
+  /// Output volume in `0.0..1.0`, kept while muted.
   double get volume => _levels.value.volume;
 
-  /// Whether output is muted; unmuting restores [volume].
+  /// Whether the output is muted; unmuting restores [volume].
   bool get isMuted => _levels.value.muted;
+
+  /// Monitor volume in `0.0..1.0`, kept while muted.
+  double get monitorVolume => _monitorLevels.value.volume;
+
+  /// Whether the monitor is muted; unmuting restores [monitorVolume].
+  bool get isMonitorMuted => _monitorLevels.value.muted;
 
   /// Name of the output device in use, or `null` while following the system default.
   String? get outputDevice => _outputDevice;
@@ -245,16 +258,16 @@ class AudioEngine extends ChangeNotifier {
   /// Whether sounds also play on the system's default device while another output device is chosen.
   bool get monitoring => _monitoring;
 
-  /// Whether the sound playing now is repeated on the default device: [monitoring] is on and another output
-  /// device is chosen.
-  bool get _monitorActive => _monitoring && _outputDevice != null;
+  /// Whether sounds are repeated on the default device: [monitoring] is on and another output device is chosen.
+  /// Only then does the monitor's volume matter.
+  bool get monitorActive => _monitoring && _outputDevice != null;
 
   /// Turns [monitoring] on or off. Turning it off silences the default device at once; turning it on takes effect
   /// from the next sound.
   void setMonitoring(bool monitoring) {
     if (monitoring == _monitoring) return;
     _monitoring = monitoring;
-    if (!_monitorActive) _stopMonitor();
+    if (!monitorActive) _stopMonitor();
     notifyListeners();
   }
 
@@ -307,7 +320,7 @@ class AudioEngine extends ChangeNotifier {
       throw AudioDeviceException('$err');
     }
     _outputDevice = name;
-    if (!_monitorActive) _stopMonitor();
+    if (!monitorActive) _stopMonitor();
     _log.info('Playing through ${name ?? 'the system default'}');
     notifyListeners();
   }
@@ -330,7 +343,7 @@ class AudioEngine extends ChangeNotifier {
     final monitor = _monitor;
     try {
       // Each player runs its calls in order, so a later stop() still wins over this open().
-      await Future.wait([output.open(path), if (monitor != null) _monitorActive ? monitor.open(path) : monitor.stop()]);
+      await Future.wait([output.open(path), if (monitor != null) monitorActive ? monitor.open(path) : monitor.stop()]);
       _log.info('Started playback of $path');
     } on Object catch (err, stack) {
       _log.severe('Failed to play $path', err, stack);
@@ -345,27 +358,30 @@ class AudioEngine extends ChangeNotifier {
     await _release();
   }
 
-  /// Sets the master volume, clamped to `0.0..1.0`.
-  void setVolume(double volume) {
-    _levels.value = (volume: volume.clamp(0.0, 1.0), muted: isMuted);
-    _applyVolume();
+  /// Sets the output volume, clamped to `0.0..1.0`.
+  void setVolume(double volume) => _setLevels(_output, _levels, (volume: volume.clamp(0.0, 1.0), muted: isMuted));
+
+  /// Mutes or unmutes the output without losing its volume.
+  void setMuted(bool muted) => _setLevels(_output, _levels, (volume: volume, muted: muted));
+
+  /// Sets the monitor volume, clamped to `0.0..1.0`.
+  void setMonitorVolume(double volume) =>
+      _setLevels(_monitor, _monitorLevels, (volume: volume.clamp(0.0, 1.0), muted: isMonitorMuted));
+
+  /// Mutes or unmutes the monitor without losing its volume.
+  void setMonitorMuted(bool muted) => _setLevels(_monitor, _monitorLevels, (volume: monitorVolume, muted: muted));
+
+  void _setLevels(OutputPlayer? player, ValueNotifier<VolumeLevels> notifier, VolumeLevels levels) {
+    notifier.value = levels;
+    if (player != null) _applyVolume(player, levels);
   }
 
-  /// Mutes or unmutes output without losing the configured volume.
-  void setMuted(bool muted) {
-    _levels.value = (volume: volume, muted: muted);
-    _applyVolume();
-  }
-
-  void _applyVolume() {
-    final effective = isMuted ? 0.0 : volume;
-    for (final player in [?_output, ?_monitor]) {
-      unawaited(
-        player.setVolume(effective).catchError((Object err, StackTrace stack) {
-          _log.warning('Failed to set the volume', err, stack);
-        }),
-      );
-    }
+  void _applyVolume(OutputPlayer player, VolumeLevels levels) {
+    unawaited(
+      player.setVolume(levels.muted ? 0.0 : levels.volume).catchError((Object err, StackTrace stack) {
+        _log.warning('Failed to set the volume', err, stack);
+      }),
+    );
   }
 
   /// Reads the position of the output player.
@@ -430,6 +446,7 @@ class AudioEngine extends ChangeNotifier {
     }
     _progress.dispose();
     _levels.dispose();
+    _monitorLevels.dispose();
     super.dispose();
   }
 }

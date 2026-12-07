@@ -85,6 +85,18 @@ class Translations$topBar$pt_BR implements Translations$topBar$en_US {
   String get mute => 'Silenciar';
   @override
   String get unmute => 'Ativar som';
+  @override
+  String muteOutput({required Object device}) => 'Silenciar ${device}';
+  @override
+  String unmuteOutput({required Object device}) => 'Ativar som em ${device}';
+  @override
+  String outputVolume({required Object device}) => 'Volume enviado para ${device}';
+  @override
+  String get muteMonitor => 'Silenciar o que você ouve';
+  @override
+  String get unmuteMonitor => 'Voltar a ouvir';
+  @override
+  String get monitorVolume => 'Volume que você ouve';
 }
 
 // Path: sidebar
@@ -342,6 +354,12 @@ extension on TranslationsPtBr {
       'topBar.clearSearch' => 'Limpar busca',
       'topBar.mute' => 'Silenciar',
       'topBar.unmute' => 'Ativar som',
+      'topBar.muteOutput' => ({required Object device}) => 'Silenciar ${device}',
+      'topBar.unmuteOutput' => ({required Object device}) => 'Ativar som em ${device}',
+      'topBar.outputVolume' => ({required Object device}) => 'Volume enviado para ${device}',
+      'topBar.muteMonitor' => 'Silenciar o que você ouve',
+      'topBar.unmuteMonitor' => 'Voltar a ouvir',
+      'topBar.monitorVolume' => 'Volume que você ouve',
       'sidebar.categories' => 'Categorias',
       'sidebar.rootCategory' => 'Geral',
       'sidebar.settings' => 'Configurações',

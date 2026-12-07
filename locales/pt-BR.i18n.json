@@ -4,7 +4,13 @@
     "searchHint": "Buscar em todos os sons",
     "clearSearch": "Limpar busca",
     "mute": "Silenciar",
-    "unmute": "Ativar som"
+    "unmute": "Ativar som",
+    "muteOutput": "Silenciar {device}",
+    "unmuteOutput": "Ativar som em {device}",
+    "outputVolume": "Volume enviado para {device}",
+    "muteMonitor": "Silenciar o que você ouve",
+    "unmuteMonitor": "Voltar a ouvir",
+    "monitorVolume": "Volume que você ouve"
   },
   "sidebar": {
     "categories": "Categorias",

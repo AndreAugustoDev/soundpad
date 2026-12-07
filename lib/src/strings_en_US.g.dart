@@ -88,6 +88,36 @@ class Translations$topBar$en_US {
   ///
   /// en-US: 'Unmute'
   String get unmute => 'Unmute';
+
+  /// Tooltip of the mute toggle of the chosen output device (such as a virtual cable) while sound is on. {device} is its name.
+  ///
+  /// en-US: 'Mute {device}'
+  String muteOutput({required Object device}) => 'Mute ${device}';
+
+  /// Tooltip of the mute toggle of the chosen output device while muted. {device} is its name.
+  ///
+  /// en-US: 'Unmute {device}'
+  String unmuteOutput({required Object device}) => 'Unmute ${device}';
+
+  /// Accessibility label of the volume slider of the chosen output device, shown while the sound is also heard on the default device. {device} is its name.
+  ///
+  /// en-US: 'Volume sent to {device}'
+  String outputVolume({required Object device}) => 'Volume sent to ${device}';
+
+  /// Tooltip of the mute toggle of the sound repeated on the default device (what the user hears) while sound is on.
+  ///
+  /// en-US: 'Mute what you hear'
+  String get muteMonitor => 'Mute what you hear';
+
+  /// Tooltip of the mute toggle of the sound repeated on the default device while muted.
+  ///
+  /// en-US: 'Unmute what you hear'
+  String get unmuteMonitor => 'Unmute what you hear';
+
+  /// Accessibility label of the volume slider of the sound repeated on the default device.
+  ///
+  /// en-US: 'Volume you hear'
+  String get monitorVolume => 'Volume you hear';
 }
 
 // Path: sidebar
@@ -566,6 +596,12 @@ extension on Translations {
       'topBar.clearSearch' => 'Clear search',
       'topBar.mute' => 'Mute',
       'topBar.unmute' => 'Unmute',
+      'topBar.muteOutput' => ({required Object device}) => 'Mute ${device}',
+      'topBar.unmuteOutput' => ({required Object device}) => 'Unmute ${device}',
+      'topBar.outputVolume' => ({required Object device}) => 'Volume sent to ${device}',
+      'topBar.muteMonitor' => 'Mute what you hear',
+      'topBar.unmuteMonitor' => 'Unmute what you hear',
+      'topBar.monitorVolume' => 'Volume you hear',
       'sidebar.categories' => 'Categories',
       'sidebar.rootCategory' => 'General',
       'sidebar.settings' => 'Settings',

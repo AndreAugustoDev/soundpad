@@ -106,21 +106,40 @@ void main() {
     expect(engine.isPlaying, isFalse);
   });
 
-  test('volume and mute reach both players without rebuilding the engine listeners', () async {
-    expect(output.volume, 0.8);
+  test('the output and the monitor have their own volume and mute, apart from the engine listeners', () async {
+    expect((output.volume, monitor.volume), (0.8, 0.8));
     var engineNotified = 0;
     var levelsNotified = 0;
+    var monitorLevelsNotified = 0;
     engine.addListener(() => engineNotified++);
     engine.levels.addListener(() => levelsNotified++);
+    engine.monitorLevels.addListener(() => monitorLevelsNotified++);
 
     engine.setVolume(0.5);
     engine.setMuted(true);
-    expect((output.volume, monitor.volume), (0.0, 0.0));
+    expect((output.volume, monitor.volume), (0.0, 0.8));
     engine.setMuted(false);
-    expect((output.volume, monitor.volume), (0.5, 0.5));
+    expect((output.volume, monitor.volume), (0.5, 0.8));
     expect(engine.levels.value, (volume: 0.5, muted: false));
-    expect(levelsNotified, 3);
+
+    engine.setMonitorVolume(1.5);
+    expect((output.volume, monitor.volume), (0.5, 1.0));
+    engine.setMonitorMuted(true);
+    expect((output.volume, monitor.volume), (0.5, 0.0));
+    expect(engine.monitorLevels.value, (volume: 1.0, muted: true));
+    engine.setMonitorMuted(false);
+    expect(monitor.volume, 1.0);
+
+    expect((levelsNotified, monitorLevelsNotified), (3, 3));
     expect(engineNotified, 0);
+  });
+
+  test('the monitor is active only while monitoring and another device is chosen', () async {
+    expect(engine.monitorActive, isFalse);
+    await engine.setOutputDevice('CABLE Input');
+    expect(engine.monitorActive, isTrue);
+    engine.setMonitoring(false);
+    expect(engine.monitorActive, isFalse);
   });
 
   test('the end of the file or a failure stops playback; a monitor failure does not', () async {
