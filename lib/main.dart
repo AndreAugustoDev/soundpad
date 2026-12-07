@@ -22,10 +22,12 @@ Future<void> main() async {
   await _startLogging();
 
   final preferences = await Preferences.load();
-  final audio = await AudioEngine.start(outputDevice: preferences.outputDevice, monitoring: preferences.monitoring);
-
-  final soundsDir = await defaultSoundsDir();
-  final hotkeys = await SystemHotkeys.start();
+  // Independent of each other: the folder and the shortcuts start while the audio output waits for its devices.
+  final (audio, soundsDir, hotkeys) = await (
+    AudioEngine.start(outputDevice: preferences.outputDevice, monitoring: preferences.monitoring),
+    defaultSoundsDir(),
+    SystemHotkeys.start(),
+  ).wait;
 
   runApp(SoundpadApp(preferences: preferences, soundsDir: soundsDir, audio: audio, hotkeys: hotkeys));
 }

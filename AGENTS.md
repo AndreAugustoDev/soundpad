@@ -72,7 +72,7 @@ assets/icon/       # soundpad.svg: the app icon source, rendered by `task icons`
 slang.yaml         # slang settings: locales/*.i18n.json → lib/src/strings*.g.dart (generated, committed)
 locales/           # <language>-<COUNTRY>.i18n.json per language (en-US, pt-BR); en-US is the base and fallback
 lib/
-├── main.dart      # Bootstrap: logging (log file, unhandled errors), audio output, saved preferences, sounds folder, runApp
+├── main.dart      # Bootstrap: logging (log file, unhandled errors), preferences, then the audio output, sounds folder and shortcuts at once, runApp
 └── src/
     ├── app.dart         # SoundpadApp (applies the settings) and HomePage: sync, PadActions, in-app shortcuts, pad menu and dialogs
     ├── audio.dart       # AudioEngine: libmpv output and monitor, one track at a time, volume/mute, position ticks
