@@ -138,7 +138,7 @@ class Translations$sidebar$en_US {
   /// en-US: 'General'
   String get rootCategory => 'General';
 
-  /// Button at the bottom of the sidebar that opens the settings page.
+  /// Tooltip of the icon button next to the app name, at the top of the sidebar, that opens the settings page, followed by its shortcut in parentheses.
   ///
   /// en-US: 'Settings'
   String get settings => 'Settings';

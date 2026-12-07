@@ -79,7 +79,7 @@ void main() {
   testWidgets('opens the settings from the sidebar and the shortcut', (tester) async {
     await pumpApp(tester);
 
-    await tester.tap(find.widgetWithText(TextButton, 'Settings'));
+    await tester.tap(find.byTooltip('Settings (Ctrl+,)'));
     await tester.pumpAndSettle();
     expect(find.byType(SettingsPage), findsOneWidget);
     // Esc closes the page without reaching the main window's handler.

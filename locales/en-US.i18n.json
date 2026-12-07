@@ -29,7 +29,7 @@
     "rootCategory": "General",
     "@rootCategory": "Name of the category holding the audio files placed directly in the sounds folder, not in a subfolder.",
     "settings": "Settings",
-    "@settings": "Button at the bottom of the sidebar that opens the settings page."
+    "@settings": "Tooltip of the icon button next to the app name, at the top of the sidebar, that opens the settings page, followed by its shortcut in parentheses."
   },
   "settings": {
     "title": "Settings",

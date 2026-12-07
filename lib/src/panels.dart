@@ -20,7 +20,7 @@ const double sidebarWidth = 204;
 /// Height of the search box.
 const double _searchHeight = 34;
 
-/// Left sidebar: app title, category list, and the settings button at the bottom.
+/// Left sidebar: app title with the settings button beside it, then the category list.
 class Sidebar extends StatelessWidget {
   /// Creates the sidebar listing [categories], with [selected] highlighted unless [searching].
   const Sidebar({
@@ -48,7 +48,7 @@ class Sidebar extends StatelessWidget {
   /// Called when the user clicks the settings button.
   final VoidCallback onOpenSettings;
 
-  /// Shortcut that opens the settings, shown in the button's tooltip, e.g. `Ctrl+,`.
+  /// Shortcut that opens the settings, shown in the icon button's tooltip, e.g. `Ctrl+,`.
   final String settingsShortcutLabel;
 
   @override
@@ -72,10 +72,19 @@ class Sidebar extends StatelessWidget {
               const SizedBox(width: 6),
               WaveIcon(size: 20, color: palette.accent),
               const SizedBox(width: 8),
-              Text('Soundpad', style: semibold(16, color: palette.text)),
+              Expanded(
+                child: Text('Soundpad', style: semibold(16, color: palette.text)),
+              ),
+              IconButton(
+                onPressed: onOpenSettings,
+                tooltip: '${t.sidebar.settings} ($settingsShortcutLabel)',
+                iconSize: 20,
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.settings_outlined),
+              ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 8),
           // A library of loose files only has nothing to choose between.
           if (!onlyRoot)
             Padding(
@@ -99,21 +108,6 @@ class Sidebar extends StatelessWidget {
                       );
                     },
                   ),
-          ),
-          const SizedBox(height: 8),
-          Tooltip(
-            message: '${t.sidebar.settings} ($settingsShortcutLabel)',
-            child: TextButton.icon(
-              onPressed: onOpenSettings,
-              icon: const Icon(Icons.settings_outlined, size: 16),
-              label: Text(t.sidebar.settings),
-              style: TextButton.styleFrom(
-                alignment: AlignmentDirectional.centerStart,
-                foregroundColor: palette.textMuted,
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                minimumSize: const Size.fromHeight(32),
-              ),
-            ),
           ),
         ],
       ),
