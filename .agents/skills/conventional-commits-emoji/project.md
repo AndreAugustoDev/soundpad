@@ -14,20 +14,22 @@ Use the module or area the change touches:
 
 | Scope | Covers |
 | --- | --- |
-| `app` | `lib/src/app.dart`: app root, main page, sync timer, in-app shortcuts, `PadAction`s, pad menu and dialogs |
-| `audio` | `lib/src/audio.dart`: the libmpv output and monitor, volume, mute, position ticks |
-| `i18n` | `lib/src/i18n.dart`, `slang.yaml`, `locales/`, `lib/src/strings*.g.dart`: language detection and translations |
-| `ui` | `lib/src/ui.dart`, `lib/src/pad.dart`, `lib/src/panels.dart`: pads, panels, grid sizing, drawn icons |
-| `theme` | `lib/src/theme.dart`: palettes, radii, fonts, `ThemeData` |
-| `covers` | `lib/src/covers.dart`: setting a pad's image from a file or URL |
-| `folders` | `lib/src/folders.dart`: the default sounds folder, opening it in the file manager |
-| `hotkeys` | `lib/src/hotkeys.dart`: system-wide shortcuts and `shortcuts.yml` |
-| `rename` | `lib/src/rename.dart`: renaming a sound and its covers |
-| `scanner` | `lib/src/scanner.dart`: disk scanning, cover pairing |
-| `model` | `lib/src/model.dart`: `SoundItem`, `CategoryTab` |
-| `prefs` | `lib/src/preferences.dart`: saved language, theme and output device |
-| `settings` | `lib/src/settings.dart`: the settings controller and page |
-| `main` | `lib/main.dart`: bootstrap, logging, audio output, sounds folder, system shortcuts |
+| `app` | `lib/ui/app.dart`, `lib/ui/home/view_model/`, `lib/ui/home/widgets/home_screen.dart`, `lib/ui/pad_menu/`: app root, main window state, sync timer, in-app shortcuts, `PadAction`s, pad menu and dialogs |
+| `audio` | `lib/data/services/audio/`, `lib/data/repositories/playback/`: the libmpv players, output and monitor, volume, mute, position ticks |
+| `i18n` | `lib/ui/core/localization/`, `slang.yaml`, `locales/`: language detection and translations |
+| `ui` | `lib/ui/core/widgets/`, the other `lib/ui/home/widgets/`: pads, panels, grid sizing, drawn icons, marquee |
+| `theme` | `lib/ui/core/themes/`: palettes, pad colors, radii, fonts, `ThemeData` |
+| `covers` | `lib/data/repositories/library/covers.dart`: setting a pad's image from a file or URL |
+| `folders` | `lib/data/services/folders.dart`: the default sounds folder, opening it in the file manager |
+| `hotkeys` | `lib/domain/models/shortcut.dart`, `lib/data/services/hotkeys/`, `lib/data/repositories/shortcuts/`: system-wide shortcuts and `shortcuts.yml` |
+| `rename` | `lib/data/repositories/library/rename.dart`: renaming a sound and its covers |
+| `relocate` | `lib/data/repositories/library/relocate.dart`: moving the library to another folder |
+| `scanner` | `lib/data/services/library_scanner.dart`: disk scanning, cover pairing |
+| `model` | `lib/domain/models/`: `SoundItem`, `CategoryTab`, name rules |
+| `prefs` | `lib/data/services/preferences.dart`: saved language, theme, output device, monitoring and library folder |
+| `settings` | `lib/ui/settings/`: the settings view model and screen |
+| `utils` | `lib/utils/`: formatting, file system failures, the log file |
+| `main` | `lib/main.dart`, `lib/config/`: bootstrap, logging, building the dependencies |
 | `windows` / `linux` / `macos` | The platform runners: window title, size, icons |
 | `deps` | Dependency changes in `pubspec.yaml` / `pubspec.lock` |
 | `tooling` | `analysis_options.yaml`, `devtools_options.yaml`, `.editorconfig` |
@@ -69,8 +71,8 @@ SKILL.md's [Choosing the type](SKILL.md#choosing-the-type) applies. Cases specif
 
 | Files changed | Run |
 | --- | --- |
-| Any `.dart` file, `pubspec.yaml`, `pubspec.lock`, `analysis_options.yaml`, `slang.yaml`, `locales/*.i18n.json` | `dart format --output=none --set-exit-if-changed .`, `flutter analyze` with **no** issues, and `flutter test` (`AGENTS.md` §6) |
-| `lib/src/app.dart`, `pad.dart`, `panels.dart`, `theme.dart`, `ui.dart`, a runner, or anything visible | Also run the app (`flutter run -d windows`, `linux` or `macos`, from the repository root) and look at the change in **both light and dark themes** |
+| Any `.dart` file (also under `testing/`), `pubspec.yaml`, `pubspec.lock`, `analysis_options.yaml`, `slang.yaml`, `locales/*.i18n.json` | `dart format --output=none --set-exit-if-changed .`, `flutter analyze` with **no** issues, and `flutter test` (`AGENTS.md` §6) |
+| Anything under `lib/ui/`, a runner, or anything visible | Also run the app (`flutter run -d windows`, `linux` or `macos`, from the repository root) and look at the change in **both light and dark themes** |
 | Only `*.md`, `.agents/`, `.gitignore`, `.gitattributes` | No Flutter checks, except `flutter test test/changelog_test.dart` when `CHANGELOG.md` changes. For git files, confirm with `git check-ignore -v <path>` / `git check-attr -a <path>` |
 
 - Before committing a Dart change, also walk the rest of the `AGENTS.md` §6 checklist (no unchecked `!`, no silently ignored errors, mutations through `PadAction`s, English doc comments on new public members) and mention any item you could not verify in the summary to the user.

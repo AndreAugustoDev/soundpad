@@ -25,7 +25,7 @@ Optionally, install [Task](https://taskfile.dev/installation/) (`winget install 
 | `task` | Lists the tasks |
 | `task dev` | Runs the app in debug mode with hot reload on this system (`task dev TARGET=linux` to pick one) |
 | `task check` | Regenerates the translations, then formatting check, `flutter analyze` and `flutter test` |
-| `task i18n` | Generates `lib/src/strings*.g.dart` from `locales/` with slang |
+| `task i18n` | Generates `lib/ui/core/localization/strings*.g.dart` from `locales/` with slang |
 | `task release` | Optimized, obfuscated release build for this system (`task release TARGET=linux` to pick one). The debug symbols go to `build/symbols`, outside the bundle; keep them for each shipped version to decode crash stack traces with `flutter symbolize`. On Windows and Linux it also drops media_kit's `hls.js` (366 KB), an asset only its web player uses; the macOS bundle keeps it, since Xcode signs the bundle during the build |
 | `task package` | `task release` for this system, then its downloads in `build/dist` (see [Packaging](#packaging)) |
 | `task notes` | Prints the [changelog](CHANGELOG.md) section of the pubspec version (`task notes VERSION=1.2.0` for another), which becomes the release notes; fails when there is none |
