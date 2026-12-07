@@ -69,8 +69,10 @@ jobs:
           - system: linux
             runs-on: ubuntu-24.04
             archive: soundpad-*-linux-x64.tar.xz
+          # Intel, because the arm64 macOS runners often wait in queue until GitHub gives up. The build is universal
+          # either way (Xcode compiles both architectures, checked with lipo below).
           - system: macos
-            runs-on: macos-15
+            runs-on: macos-26-intel
             archive: soundpad-*-macos.zip
     runs-on: ${{ matrix.runs-on }}
     steps:
